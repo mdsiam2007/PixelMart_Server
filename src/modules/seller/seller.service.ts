@@ -1,0 +1,217 @@
+import { ObjectId } from "mongodb";
+import { categories, orders, products, reviews, users } from "../../db/collections";
+import type { ProductDoc } from "../../types";
+import { ApiError } from "../../utils/ApiError";
+import { roundMoney } from "../../utils/pricing";
+import { privateProduct, publicUser } from "../../utils/serialize";
+import { escapeRegex, slugify } from "../../utils/slug";
+import { PLATFORM_DOC_SLUG } from "../categories/categories.service";
+import type { z } from "zod";
+import type {
+  createProductBody,
+  sellerApplyBody,
+  sellerProfileBody,
+  updateNoticeBody,
+  updateProductBody,
+} from "./seller.validation";
+
+function userObjectId(userId: string): ObjectId {
+  if (!ObjectId.isValid(userId)) throw new ApiError(401, "Invalid user session");
+  return new ObjectId(userId);
+}
+
+/* ---------------- Seller application ---------------- */
+
+export async function applyAsSeller(
+  userId: string,
+  input: z.infer<typeof sellerApplyBody>,
+) {
+  const user = await users().findOne({ _id: userObjectId(userId) });
+  if (!user) throw new ApiError(404, "User not found");
+  if (user.sellerApplication?.status === "pending") {
+    throw new ApiError(409, "Your seller application is already pending review");
+  }
+  const now = new Date();
+  await users().updateOne(
+    { _id: user._id },
+    {
+      $set: {
+        sellerApplication: {
+          status: "pending",
+          storeName: input.storeName,
+          storeDescription: input.storeDescription,
+          details: input.details,
+          submittedAt: now,
+        },
+        updatedAt: now,
+      },
+    },
+  );
+  return getApplication(userId);
+}
+
+export async function getApplication(userId: string) {
+  const user = await users().findOne({ _id: userObjectId(userId) });
+  if (!user) throw new ApiError(404, "User not found");
+  return {
+    role: user.role ?? "buyer",
+    sellerApplication: user.sellerApplication ?? { status: "none" },
+    sellerVerification: user.sellerVerification ?? { status: "none", verifiedBadge: false },
+  };
+}
+
+/* ---------------- Seller products ---------------- */
+
+async function assertCategory(categoryId: string): Promise<void> {
+  const category = await categories().findOne({
+    _id: new ObjectId(categoryId),
+    isActive: true,
+    slug: { $ne: PLATFORM_DOC_SLUG },
+  });
+  if (!category) throw new ApiError(400, "Selected category is not available");
+}
+
+export async function createProduct(
+  sellerId: string,
+  input: z.infer<typeof createProductBody>,
+) {
+  await assertCategory(input.categoryId);
+  const now = new Date();
+  const doc: ProductDoc = {
+    _id: new ObjectId(),
+    sellerId,
+    name: input.name,
+    slug: `${slugify(input.name)}-${new ObjectId().toHexString().slice(-6)}`,
+    categoryId: input.categoryId,
+    shortDescription: input.shortDescription,
+    fullDescription: input.fullDescription,
+    thumbnailUrl: input.thumbnailUrl,
+    previewImages: input.previewImages,
+    fileStorageKey: input.fileStorageKey,
+    fileType: input.fileType,
+    fileSize: input.fileSize,
+    regularPrice: input.regularPrice,
+    discountPrice: input.discountPrice ?? null,
+    tags: input.tags,
+    status: "pending",
+    rejectionReason: null,
+    totalSales: 0,
+    averageRating: 0,
+    reviewCount: 0,
+    updateNotices: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  await products().insertOne(doc);
+  return privateProduct(doc);
+}
+
+export async function listOwnProducts(
+  sellerId: string,
+  query: { status?: string; search?: string; page: number; limit: number },
+) {
+  const filter: Record<string, unknown> = { sellerId };
+  if (query.status) filter.status = query.status;
+  if (query.search) filter.name = new RegExp(escapeRegex(query.search), "i");
+  const [items, total] = await Promise.all([
+    products()
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit)
+      .toArray(),
+    products().countDocuments(filter),
+  ]);
+  return { items: items.map(privateProduct), total };
+}
+
+async function ownProduct(sellerId: string, productId: string): Promise<ProductDoc> {
+  const product = await products().findOne({ _id: new ObjectId(productId) });
+  if (!product) throw new ApiError(404, "Product not found");
+  if (product.sellerId !== sellerId) {
+    throw new ApiError(403, "You can only manage your own products");
+  }
+  return product;
+}
+
+export async function getOwnProduct(sellerId: string, productId: string) {
+  return privateProduct(await ownProduct(sellerId, productId));
+}
+
+const KEY_FIELDS = [
+  "name",
+  "categoryId",
+  "shortDescription",
+  "fullDescription",
+  "thumbnailUrl",
+  "previewImages",
+  "fileStorageKey",
+  "regularPrice",
+  "discountPrice",
+  "fileType",
+  "fileSize",
+] as const;
+
+export async function updateProduct(
+  sellerId: string,
+  productId: string,
+  input: z.infer<typeof updateProductBody>,
+) {
+  const product = await ownProduct(sellerId, productId);
+  if (input.categoryId) await assertCategory(input.categoryId);
+  const regular = input.regularPrice ?? product.regularPrice;
+  const discount = input.discountPrice !== undefined ? input.discountPrice : product.discountPrice;
+  if (discount != null && discount >= regular) {
+    throw new ApiError(400, "Discount price must be lower than regular price");
+  }
+  const touchesKeyField = KEY_FIELDS.some((field) => input[field] !== undefined);
+  const update: Record<string, unknown> = { ...input, updatedAt: new Date() };
+  if (input.name) update.slug = `${slugify(input.name)}-${productId.slice(-6)}`;
+  // Important edits go back to Pending for admin re-approval; sellers can
+  // never approve their own products (status is not an accepted field).
+  if (touchesKeyField && product.status !== "archived") {
+    update.status = "pending";
+    update.rejectionReason = null;
+  }
+  await products().updateOne({ _id: product._id }, { $set: update });
+  return getOwnProduct(sellerId, productId);
+}
+
+export async function deleteProduct(sellerId: string, productId: string, permanent: boolean) {
+  const product = await ownProduct(sellerId, productId);
+  if (permanent) {
+    const sold = await orders().countDocuments({
+      paymentStatus: "paid",
+      "items.productId": productId,
+    });
+    if (sold > 0) {
+      throw new ApiError(409, "Products with sales can only be archived, not deleted");
+    }
+    await products().deleteOne({ _id: product._id });
+    return { deleted: true };
+  }
+  await products().updateOne(
+    { _id: product._id },
+    { $set: { status: "archived", updatedAt: new Date() } },
+  );
+  return getOwnProduct(sellerId, productId);
+}
+
+/** Optional 5: buyers of this product see the notice in their purchases. */
+export async function addUpdateNotice(
+  sellerId: string,
+  productId: string,
+  input: z.infer<typeof updateNoticeBody>,
+) {
+  const product = await ownProduct(sellerId, productId);
+  await products().updateOne(
+    { _id: product._id },
+    {
+      $push: {
+        updateNotices: { version: input.version, message: input.message, updatedAt: new Date() },
+      },
+      $set: { updatedAt: new Date() },
+    },
+  );
+  return getOwnProduct(sellerId, productId);
+}
