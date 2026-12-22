@@ -219,7 +219,7 @@ export async function addUpdateNotice(
 /* ---------------- Seller dashboard, sales, earnings ---------------- */
 
 export async function sellerDashboard(sellerId: string) {
-  const [productStats, salesStats, monthly, bestSellers] = await Promise.all([
+  const [productStats, salesStats, monthly, bestSellerRows] = await Promise.all([
     products()
       .aggregate([
         { $match: { sellerId } },
@@ -267,13 +267,53 @@ export async function sellerDashboard(sellerId: string) {
         { $sort: { _id: 1 } },
       ])
       .toArray(),
-    products()
-      .find({ sellerId, status: "approved" })
-      .sort({ totalSales: -1 })
-      .limit(5)
-      .project({ name: 1, thumbnailUrl: 1, totalSales: 1, averageRating: 1, regularPrice: 1, discountPrice: 1 })
+    // Best sellers come from verified paid orders, so the unit count and
+    // the money shown next to it always describe the same real sales.
+    orders()
+      .aggregate([
+        { $match: { paymentStatus: "paid", "items.sellerId": sellerId } },
+        { $unwind: "$items" },
+        { $match: { "items.sellerId": sellerId } },
+        {
+          $group: {
+            _id: "$items.productId",
+            sales: { $sum: "$items.quantity" },
+            grossSales: { $sum: "$items.grossAmount" },
+            earnings: { $sum: "$items.sellerNet" },
+          },
+        },
+        { $sort: { sales: -1, grossSales: -1 } },
+        { $limit: 5 },
+      ])
       .toArray(),
   ]);
+
+  const bestSellerProducts = await products()
+    .find({
+      _id: {
+        $in: bestSellerRows
+          .map((row) => String(row._id))
+          .filter((id) => ObjectId.isValid(id))
+          .map((id) => new ObjectId(id)),
+      },
+    })
+    .project({ name: 1, thumbnailUrl: 1, averageRating: 1, regularPrice: 1, discountPrice: 1 })
+    .toArray();
+  const productById = new Map(bestSellerProducts.map((product) => [String(product._id), product]));
+  const bestSellingProducts = bestSellerRows.flatMap((row) => {
+    const product = productById.get(String(row._id));
+    if (!product) return [];
+    return [
+      {
+        ...product,
+        _id: String(product._id),
+        id: String(product._id),
+        totalSales: row.sales as number,
+        grossSales: roundMoney(row.grossSales as number),
+        earnings: roundMoney(row.earnings as number),
+      },
+    ];
+  });
 
   const p = productStats[0];
   const s = salesStats[0];
@@ -293,7 +333,7 @@ export async function sellerDashboard(sellerId: string) {
       gross: roundMoney(m.gross as number),
       earnings: roundMoney(m.earnings as number),
     })),
-    bestSellingProducts: bestSellers.map((b) => ({ ...b, _id: String(b._id), id: String(b._id) })),
+    bestSellingProducts,
   };
 }
 
