@@ -122,7 +122,15 @@ export interface OrderDoc {
   finalAmount: number;
   paymentStatus: PaymentStatus;
   orderStatus: "pending" | "completed" | "cancelled";
+  /** Payment gateway chosen at checkout: "stripe" (USD) or "sslcommerz" (BDT). */
+  gateway: "stripe" | "sslcommerz";
+  /** Base currency of subtotal/finalAmount (product prices are USD). */
+  currency: string;
+  /** Amount actually charged by the gateway, in gatewayCurrency. */
+  gatewayAmount?: number;
+  gatewayCurrency?: string;
   stripeSessionId?: string;
+  tranId?: string;
   createdAt: Date;
   updatedAt: Date;
 }

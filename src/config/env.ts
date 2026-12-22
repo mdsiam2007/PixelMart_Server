@@ -24,6 +24,12 @@ export const env = {
   googleClientSecret: optional("GOOGLE_CLIENT_SECRET"),
   stripeSecretKey: optional("STRIPE_SECRET_KEY"),
   stripeWebhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
+  sslcommerzStoreId: optional("SSLCOMMERZ_STORE_ID"),
+  sslcommerzStorePasswd: optional("SSLCOMMERZ_STORE_PASSWD"),
+  sslcommerzIsLive: (process.env.SSLCOMMERZ_IS_LIVE ?? "false").toLowerCase() === "true",
+  // Product prices are stored in USD. SSLCommerz charges in BDT, converted
+  // with this rate at checkout time. Update it when the market rate moves.
+  usdToBdtRate: Number(process.env.USD_TO_BDT_RATE ?? 120),
   imgbbApiKey: optional("IMGBB_API_KEY"),
   aiApiKey: optional("AI_API_KEY"),
   aiModel: optional("AI_MODEL") ?? "gemini-2.5-flash",
