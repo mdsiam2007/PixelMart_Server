@@ -215,3 +215,252 @@ export async function addUpdateNotice(
   );
   return getOwnProduct(sellerId, productId);
 }
+
+/* ---------------- Seller dashboard, sales, earnings ---------------- */
+
+export async function sellerDashboard(sellerId: string) {
+  const [productStats, salesStats, monthly, bestSellers] = await Promise.all([
+    products()
+      .aggregate([
+        { $match: { sellerId } },
+        {
+          $group: {
+            _id: null,
+            totalProducts: { $sum: 1 },
+            approvedProducts: { $sum: { $cond: [{ $eq: ["$status", "approved"] }, 1, 0] } },
+            pendingProducts: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
+            rejectedProducts: { $sum: { $cond: [{ $eq: ["$status", "rejected"] }, 1, 0] } },
+            averageRating: { $avg: "$averageRating" },
+          },
+        },
+      ])
+      .toArray(),
+    orders()
+      .aggregate([
+        { $match: { paymentStatus: "paid", "items.sellerId": sellerId } },
+        { $unwind: "$items" },
+        { $match: { "items.sellerId": sellerId } },
+        {
+          $group: {
+            _id: null,
+            totalSales: { $sum: "$items.quantity" },
+            grossSales: { $sum: "$items.grossAmount" },
+            platformCommission: { $sum: "$items.platformCommission" },
+            netEarnings: { $sum: "$items.sellerNet" },
+          },
+        },
+      ])
+      .toArray(),
+    orders()
+      .aggregate([
+        { $match: { paymentStatus: "paid", "items.sellerId": sellerId } },
+        { $unwind: "$items" },
+        { $match: { "items.sellerId": sellerId } },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+            sales: { $sum: "$items.quantity" },
+            gross: { $sum: "$items.grossAmount" },
+            earnings: { $sum: "$items.sellerNet" },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ])
+      .toArray(),
+    products()
+      .find({ sellerId, status: "approved" })
+      .sort({ totalSales: -1 })
+      .limit(5)
+      .project({ name: 1, thumbnailUrl: 1, totalSales: 1, averageRating: 1, regularPrice: 1, discountPrice: 1 })
+      .toArray(),
+  ]);
+
+  const p = productStats[0];
+  const s = salesStats[0];
+  return {
+    totalProducts: (p?.totalProducts as number | undefined) ?? 0,
+    approvedProducts: (p?.approvedProducts as number | undefined) ?? 0,
+    pendingProducts: (p?.pendingProducts as number | undefined) ?? 0,
+    rejectedProducts: (p?.rejectedProducts as number | undefined) ?? 0,
+    averageRating: roundMoney((p?.averageRating as number | undefined) ?? 0),
+    totalSales: (s?.totalSales as number | undefined) ?? 0,
+    grossSales: roundMoney((s?.grossSales as number | undefined) ?? 0),
+    platformCommission: roundMoney((s?.platformCommission as number | undefined) ?? 0),
+    estimatedEarnings: roundMoney((s?.netEarnings as number | undefined) ?? 0),
+    monthlySales: monthly.map((m) => ({
+      month: m._id,
+      sales: m.sales,
+      gross: roundMoney(m.gross as number),
+      earnings: roundMoney(m.earnings as number),
+    })),
+    bestSellingProducts: bestSellers.map((b) => ({ ...b, _id: String(b._id), id: String(b._id) })),
+  };
+}
+
+export async function sellerSales(sellerId: string, page: number, limit: number) {
+  const pipeline = [
+    { $match: { paymentStatus: "paid", "items.sellerId": sellerId } },
+    { $unwind: "$items" },
+    { $match: { "items.sellerId": sellerId } },
+    { $sort: { createdAt: -1 } },
+  ];
+  const [result] = await orders()
+    .aggregate([
+      ...pipeline,
+      {
+        $facet: {
+          items: [
+            { $skip: (page - 1) * limit },
+            { $limit: limit },
+            {
+              $project: {
+                orderId: { $toString: "$_id" },
+                productId: "$items.productId",
+                product: "$items.title",
+                purchaseDate: "$createdAt",
+                quantity: "$items.quantity",
+                grossSale: "$items.grossAmount",
+                commission: "$items.platformCommission",
+                netEarnings: "$items.sellerNet",
+                gateway: 1,
+              },
+            },
+          ],
+          total: [{ $count: "count" }],
+        },
+      },
+    ])
+    .toArray();
+  return {
+    items: (result?.items ?? []) as Record<string, unknown>[],
+    total: (result?.total?.[0]?.count as number | undefined) ?? 0,
+  };
+}
+
+export async function sellerEarnings(sellerId: string) {
+  const [summary, history] = await Promise.all([
+    orders()
+      .aggregate([
+        { $match: { paymentStatus: "paid", "items.sellerId": sellerId } },
+        { $unwind: "$items" },
+        { $match: { "items.sellerId": sellerId } },
+        {
+          $group: {
+            _id: null,
+            grossSales: { $sum: "$items.grossAmount" },
+            platformCommission: { $sum: "$items.platformCommission" },
+            netEarnings: { $sum: "$items.sellerNet" },
+            orders: { $sum: 1 },
+          },
+        },
+      ])
+      .toArray(),
+    orders()
+      .aggregate([
+        { $match: { paymentStatus: "paid", "items.sellerId": sellerId } },
+        { $unwind: "$items" },
+        { $match: { "items.sellerId": sellerId } },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } },
+            gross: { $sum: "$items.grossAmount" },
+            commission: { $sum: "$items.platformCommission" },
+            net: { $sum: "$items.sellerNet" },
+          },
+        },
+        { $sort: { _id: -1 } },
+      ])
+      .toArray(),
+  ]);
+  const s = summary[0];
+  return {
+    grossSales: roundMoney((s?.grossSales as number | undefined) ?? 0),
+    platformCommission: roundMoney((s?.platformCommission as number | undefined) ?? 0),
+    netEarnings: roundMoney((s?.netEarnings as number | undefined) ?? 0),
+    commissionRate: 0.1,
+    history: history.map((h) => ({
+      month: h._id,
+      gross: roundMoney(h.gross as number),
+      commission: roundMoney(h.commission as number),
+      net: roundMoney(h.net as number),
+    })),
+  };
+}
+
+export async function sellerReviews(
+  sellerId: string,
+  query: { productId?: string; rating?: number; page: number; limit: number },
+) {
+  const own = await products().find({ sellerId }).project({ _id: 1, name: 1 }).toArray();
+  const ownIds = own.map((p) => String(p._id));
+  const nameById = new Map(own.map((p) => [String(p._id), p.name]));
+  const filter: Record<string, unknown> = {
+    productId: query.productId ? query.productId : { $in: ownIds },
+    isRemoved: { $ne: true },
+  };
+  if (query.productId && !ownIds.includes(query.productId)) {
+    return { items: [], total: 0 };
+  }
+  if (query.rating) filter.rating = query.rating;
+  const [items, total] = await Promise.all([
+    reviews()
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit)
+      .toArray(),
+    reviews().countDocuments(filter),
+  ]);
+  return {
+    items: items.map((r) => ({
+      ...r,
+      _id: String(r._id),
+      id: String(r._id),
+      productName: nameById.get(r.productId) ?? "Digital product",
+    })),
+    total,
+  };
+}
+
+/* ---------------- Seller profile & verification ---------------- */
+
+export async function updateSellerProfile(
+  sellerId: string,
+  input: z.infer<typeof sellerProfileBody>,
+) {
+  const { storeName, storeDescription, ...profile } = input;
+  const set: Record<string, unknown> = { ...profile, updatedAt: new Date() };
+  if (storeName !== undefined) set["sellerApplication.storeName"] = storeName;
+  if (storeDescription !== undefined) set["sellerApplication.storeDescription"] = storeDescription;
+  await users().updateOne({ _id: userObjectId(sellerId) }, { $set: set });
+  const user = await users().findOne({ _id: userObjectId(sellerId) });
+  if (!user) throw new ApiError(404, "User not found");
+  return publicUser(user);
+}
+
+/** Optional 4: admin approves/rejects; approval shows a verified badge. */
+export async function submitVerification(sellerId: string, info: string) {
+  const user = await users().findOne({ _id: userObjectId(sellerId) });
+  if (!user) throw new ApiError(404, "User not found");
+  if (user.sellerVerification?.status === "pending") {
+    throw new ApiError(409, "Your verification request is already pending review");
+  }
+  if (user.sellerVerification?.status === "approved") {
+    throw new ApiError(409, "Your seller account is already verified");
+  }
+  await users().updateOne(
+    { _id: user._id },
+    {
+      $set: {
+        sellerVerification: {
+          status: "pending",
+          info,
+          verifiedBadge: false,
+          submittedAt: new Date(),
+        },
+        updatedAt: new Date(),
+      },
+    },
+  );
+  return getApplication(sellerId);
+}
