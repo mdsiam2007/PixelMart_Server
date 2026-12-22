@@ -19,7 +19,7 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     });
     return;
   }
-  if (error instanceof SyntaxError && "body" in (error as Record<string, unknown>)) {
+  if (error instanceof SyntaxError && "body" in (error as unknown as Record<string, unknown>)) {
     res.status(400).json({ success: false, message: "Invalid JSON body" });
     return;
   }
