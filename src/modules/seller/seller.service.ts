@@ -230,7 +230,7 @@ export async function sellerDashboard(sellerId: string) {
             approvedProducts: { $sum: { $cond: [{ $eq: ["$status", "approved"] }, 1, 0] } },
             pendingProducts: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
             rejectedProducts: { $sum: { $cond: [{ $eq: ["$status", "rejected"] }, 1, 0] } },
-            averageRating: { $avg: "$averageRating" },
+            averageRating: { $avg: { $cond: [{ $gt: ["$reviewCount", 0] }, "$averageRating", null] } },
           },
         },
       ])
