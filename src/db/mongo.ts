@@ -92,8 +92,10 @@ export async function ensureIndexes(database: Db): Promise<void> {
       { key: { productId: 1, buyerId: 1 }, name: "reviews_product_buyer_unique", unique: true },
       { key: { productId: 1, isRemoved: 1, createdAt: -1 }, name: "reviews_product_active_created" },
     ]),
+    // Better Auth also creates a unique users.email index named
+    // users_email_uidx; reusing that exact name keeps this idempotent.
     database.collection("users").createIndexes([
-      { key: { email: 1 }, name: "users_email_unique", unique: true },
+      { key: { email: 1 }, name: "users_email_uidx", unique: true },
       { key: { role: 1, status: 1 }, name: "users_role_status" },
     ]),
     database.collection("categories").createIndexes([
