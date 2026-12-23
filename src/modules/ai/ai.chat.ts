@@ -45,7 +45,7 @@ export function buildChatSystemPrompt(
     "  at /compare. Logged-in users can save items to a wishlist and use",
     "  coupon codes at checkout when they have one.",
     "- Buying: register at /register (every new account starts as a Buyer;",
-    "  Google sign-in is also available when enabled), add a product to the",
+    "  Google and GitHub sign-in are also available when enabled), add a product to the",
     "  cart or use Buy Now, then pay at checkout with Stripe (USD) or",
     "  SSLCommerz (BDT). After successful payment the product can be securely",
     "  downloaded from the buyer dashboard purchases page.",

@@ -13,7 +13,7 @@ import { getDbHandle, getMongoClient } from "./db/mongo.js";
  *   field `profileImage`), so there is a single source of truth for accounts.
  * - `role` and `status` are additional fields with `input: false`: clients
  *   can never set them through registration or profile updates. Every new
- *   account (email/password or Google) starts as an active buyer.
+ *   account (email/password, Google or GitHub) starts as an active buyer.
  * - No email verification and no forgot-password flow, per assignment rules.
  * - bearer() lets API clients send the session token as
  *   `Authorization: Bearer <token>`; jwt() exposes /api/auth/token and a
@@ -63,15 +63,29 @@ export const auth = betterAuth({
     minPasswordLength: 6,
     requireEmailVerification: false,
   },
-  socialProviders:
-    env.googleClientId && env.googleClientSecret
+  // Each provider activates only when both of its env vars are present,
+  // so email/password login never depends on social credentials.
+  // Account linking keeps Better Auth's safe defaults (no custom
+  // trustedProviders): a social sign-in links to an existing account
+  // only under the library's verified-email rules.
+  socialProviders: {
+    ...(env.googleClientId && env.googleClientSecret
       ? {
           google: {
             clientId: env.googleClientId,
             clientSecret: env.googleClientSecret,
           },
         }
-      : undefined,
+      : {}),
+    ...(env.githubClientId && env.githubClientSecret
+      ? {
+          github: {
+            clientId: env.githubClientId,
+            clientSecret: env.githubClientSecret,
+          },
+        }
+      : {}),
+  },
   user: {
     modelName: "users",
     fields: {
