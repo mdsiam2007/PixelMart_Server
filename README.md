@@ -104,7 +104,7 @@ All responses use `{ success, data, meta? }`; errors use
 | Seller | `POST /api/seller/apply`, `GET /api/seller/application`, `GET /api/seller/dashboard`, `POST/GET/PATCH/DELETE /api/seller/products`, `POST /api/seller/products/:id/update-notice`, `GET /api/seller/sales`, `GET /api/seller/earnings`, `GET /api/seller/reviews`, `PATCH /api/seller/profile`, `POST /api/seller/verification` |
 | Admin | `GET /api/admin/dashboard`, `GET/PATCH /api/admin/users`, `GET /api/admin/sellers`, `PATCH /api/admin/sellers/:id/application`, `GET /api/admin/sellers/verifications`, `PATCH /api/admin/sellers/:id/verification`, `GET/PATCH/DELETE /api/admin/products`, `GET /api/admin/orders`, `GET /api/admin/payments`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id/remove`, `GET/POST/PATCH/DELETE /api/admin/coupons`, `GET/POST/PATCH/DELETE /api/admin/categories` |
 | Payments | `POST /api/payments/webhook` (Stripe, raw body), `GET /api/payments/stripe/verify?session_id=…`, `POST /api/payments/sslcommerz/success\|fail\|cancel\|ipn` |
-| AI | `POST /api/ai/recommend` `{ query, limit? }`, `POST /api/ai/chat` `{ messages: [{ role, content }] }` (guest, rate-limited) |
+| AI | `POST /api/ai/recommend` `{ query, limit? }`, `POST /api/ai/chat` `{ messages: [{ role, content }] }` (guest, rate-limited), `POST /api/ai/product-description` `{ name, categoryName?, fileType?, keywords? }` (seller only) |
 | Uploads | `POST /api/uploads/image` `{ image (base64), name? }` — logged-in, ImgBB proxy |
 
 Checkout accepts `{ items: [{ productId, quantity }], couponCode?, gateway }`
@@ -230,6 +230,20 @@ provider and Gemini fallback as recommendations. Response:
 Suggested product ids are verified against the live catalog (invented
 ids are dropped, at most 4 products). No provider configured => `503`;
 every attempt failed => friendly `502`.
+
+## AI Description Generator
+
+`POST /api/ai/product-description` powers the "Generate with AI" button
+in the seller product form. Seller-only (`verifyToken` + `verifySeller`,
+blocked accounts refused), rate-limited to 30 requests per 15 minutes.
+The seller sends the product name plus optional category, file type and
+keywords; the model returns a card-ready `shortDescription` (clamped to
+300 characters server-side), a structured plain-text `fullDescription`
+(intro, "What's inside", "Who it's for", "Requirements & licence") and
+5-8 lowercase `tags`. The prompt forbids inventing file counts, sizes,
+prices or ratings that were not given. Same Groq round-robin provider
+and Gemini fallback as recommendations/chat; no provider => `503`,
+every attempt failed or unusable output => friendly `502`.
 
 ## Image Uploads (ImgBB proxy)
 

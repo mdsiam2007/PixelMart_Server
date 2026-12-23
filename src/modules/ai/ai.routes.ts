@@ -1,12 +1,21 @@
 import { Router } from "express";
-import { optionalBlockedGuard } from "../../middleware/auth.js";
+import {
+  optionalBlockedGuard,
+  verifySeller,
+  verifyToken,
+} from "../../middleware/auth.js";
 import { aiRateLimit, chatRateLimit } from "../../middleware/rateLimit.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { ok } from "../../utils/respond.js";
 import { chatWithAssistant } from "./ai.chat.js";
+import { generateProductDescription } from "./ai.description.js";
 import { recommendProducts } from "./ai.service.js";
-import { chatBody, recommendBody } from "./ai.validation.js";
+import {
+  chatBody,
+  productDescriptionBody,
+  recommendBody,
+} from "./ai.validation.js";
 
 export const aiRouter = Router();
 
@@ -31,5 +40,22 @@ aiRouter.post(
   validate({ body: chatBody }),
   asyncHandler(async (req, res) => {
     ok(res, await chatWithAssistant(req.body.messages));
+  }),
+);
+
+/**
+ * AI description generator for the seller product form. Seller-only
+ * (same role that can create products; verifyToken also blocks blocked
+ * accounts), strict rate limit, keys backend-only via the shared
+ * Groq round-robin provider.
+ */
+aiRouter.post(
+  "/product-description",
+  chatRateLimit,
+  verifyToken,
+  verifySeller,
+  validate({ body: productDescriptionBody }),
+  asyncHandler(async (req, res) => {
+    ok(res, await generateProductDescription(req.body));
   }),
 );
