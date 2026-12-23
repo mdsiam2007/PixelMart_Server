@@ -19,10 +19,38 @@ import { getDbHandle, getMongoClient } from "./db/mongo.js";
  *   `Authorization: Bearer <token>`; jwt() exposes /api/auth/token and a
  *   JWKS endpoint for JWT-based verification (Challenge 4).
  */
+/**
+ * In production the client and API live on different sites (separate
+ * vercel.app subdomains), so the browser treats client -> API fetches as
+ * cross-site and would withhold a SameSite=Lax session cookie, bouncing
+ * logged-in users to login on dashboard reload. SameSite=None (with Secure
+ * and HttpOnly) lets the cookie travel on those credentialed fetches.
+ * Local development and same-origin deployments keep the Lax default.
+ */
+function isCrossSiteProduction(): boolean {
+  if (!env.isProduction) return false;
+  try {
+    const clientOrigin = new URL(env.clientUrl).origin;
+    const authUrl = new URL(env.betterAuthUrl);
+    return authUrl.protocol === "https:" && clientOrigin !== authUrl.origin;
+  } catch {
+    return false;
+  }
+}
+
 export const auth = betterAuth({
   appName: "PixelMart",
   secret: env.betterAuthSecret,
   baseURL: env.betterAuthUrl,
+  advanced: isCrossSiteProduction()
+    ? {
+        defaultCookieAttributes: {
+          sameSite: "none",
+          secure: true,
+          httpOnly: true,
+        },
+      }
+    : undefined,
   database: mongodbAdapter(getDbHandle(), {
     client: getMongoClient(),
     // Atlas supports transactions, a standalone local MongoDB does not;
