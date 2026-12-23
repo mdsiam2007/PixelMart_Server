@@ -82,6 +82,7 @@ All responses use `{ success, data, meta? }`; errors use
 | Admin | `GET /api/admin/dashboard`, `GET/PATCH /api/admin/users`, `GET /api/admin/sellers`, `PATCH /api/admin/sellers/:id/application`, `GET /api/admin/sellers/verifications`, `PATCH /api/admin/sellers/:id/verification`, `GET/PATCH/DELETE /api/admin/products`, `GET /api/admin/orders`, `GET /api/admin/payments`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id/remove`, `GET/POST/PATCH/DELETE /api/admin/coupons`, `GET/POST/PATCH/DELETE /api/admin/categories` |
 | Payments | `POST /api/payments/webhook` (Stripe, raw body), `GET /api/payments/stripe/verify?session_id=…`, `POST /api/payments/sslcommerz/success\|fail\|cancel\|ipn` |
 | AI | `POST /api/ai/recommend` `{ query, limit? }` |
+| Uploads | `POST /api/uploads/image` `{ image (base64), name? }` — logged-in, ImgBB proxy |
 
 Checkout accepts `{ items: [{ productId, quantity }], couponCode?, gateway }`
 where `gateway` is `"stripe"` (default) or `"sslcommerz"`. Prices are always
@@ -148,6 +149,17 @@ through the backend and returns matched products with reasons. Only
 product ids that exist in the catalog are returned. Without a key the
 endpoint returns `503`; upstream failures return a friendly `502` — never
 a fabricated result.
+
+## Image Uploads (ImgBB proxy)
+
+`POST /api/uploads/image` accepts `{ image, name? }` where `image` is
+base64 (with or without a `data:image/...;base64,` prefix) from any
+logged-in, non-blocked user. The server forwards it to ImgBB using the
+backend-only `IMGBB_API_KEY` — the key is never exposed to the frontend —
+and returns `{ url, displayUrl, thumbUrl }` (never the delete URL).
+Images are capped at about 2.5 MB (the client resizes before sending);
+without a key the endpoint returns `503`, and ImgBB failures return a
+friendly `502` without upstream details.
 
 ## Setup
 

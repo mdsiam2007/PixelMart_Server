@@ -23,6 +23,7 @@ import { paymentsRouter } from "./modules/payments/payments.routes.js";
 import { productsRouter } from "./modules/products/products.routes.js";
 import { reviewsRouter } from "./modules/reviews/reviews.routes.js";
 import { sellerRouter } from "./modules/seller/seller.routes.js";
+import { uploadsRouter } from "./modules/uploads/uploads.routes.js";
 import { wishlistRouter } from "./modules/wishlist/wishlist.routes.js";
 import { asyncHandler } from "./utils/asyncHandler.js";
 
@@ -59,6 +60,10 @@ export function createApp(): Express {
 
   // Better Auth handler (email/password + Google, sessions, JWT plugin).
   app.all("/api/auth/*", authRateLimit, requireDb, toNodeHandler(auth));
+
+  // Image uploads carry base64 in JSON, so they mount before the global
+  // 2mb parser with their own larger limit (see uploads.routes.ts).
+  app.use("/api/uploads", requireDb, uploadsRouter);
 
   app.use(express.json({ limit: "2mb" }));
 

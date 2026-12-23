@@ -19,6 +19,14 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     });
     return;
   }
+  const bodyError = error as { type?: string; status?: number } | null;
+  if (bodyError?.type === "entity.too.large" || bodyError?.status === 413) {
+    res.status(413).json({
+      success: false,
+      message: "Image is too large — please choose a smaller image (max about 2.5 MB)",
+    });
+    return;
+  }
   if (error instanceof SyntaxError && "body" in (error as unknown as Record<string, unknown>)) {
     res.status(400).json({ success: false, message: "Invalid JSON body" });
     return;
