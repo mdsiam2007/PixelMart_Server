@@ -308,3 +308,118 @@ test("chat generation uses the same round-robin key rotation", async () => {
     ["groq-key-1", "groq-key-2"],
   );
 });
+
+import {
+  buildDescriptionPrompt,
+  generateProductDescription,
+  parseProductDescription,
+} from "../modules/ai/ai.description.js";
+import { productDescriptionBody } from "../modules/ai/ai.validation.js";
+
+function descriptionOk(): Response {
+  return new Response(
+    JSON.stringify({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              shortDescription:
+                "Give wedding films a warm, cinematic grade in minutes with drag-and-drop LUTs built for Premiere Pro.",
+              fullDescription:
+                "Grade wedding films faster.\n\nWhat's inside:\n- Cinematic LUTs\n- Install guide\n\nWho it's for:\nWedding videographers.\n\nRequirements & licence:\nPremiere Pro; instant download after payment.",
+              tags: ["Wedding", "#LUT", "premiere pro", "wedding", "color grading", "video editing"],
+            }),
+          },
+        },
+      ],
+    }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
+  );
+}
+
+test("description body validation: name required, unknown fields stripped", () => {
+  assert.equal(productDescriptionBody.safeParse({ name: "ab" }).success, false);
+  assert.equal(productDescriptionBody.safeParse({}).success, false);
+  const parsed = productDescriptionBody.parse({
+    name: "Wedding LUT Pack",
+    categoryName: "Graphics",
+    role: "admin",
+    userId: "spoof",
+  });
+  assert.deepEqual(Object.keys(parsed).sort(), ["categoryName", "name"]);
+});
+
+test("description prompt carries facts and the no-invented-numbers rule", () => {
+  const prompt = buildDescriptionPrompt({
+    name: "Wedding LUT Pack for Premiere Pro",
+    categoryName: "Graphics",
+    fileType: "ZIP",
+  });
+  assert.ok(prompt.includes("Wedding LUT Pack for Premiere Pro"));
+  assert.ok(prompt.includes("Never invent specific numbers"));
+  assert.ok(prompt.includes("What's inside:"));
+  assert.ok(prompt.includes("280 characters"));
+});
+
+test("description parse clamps lengths and normalizes tags", () => {
+  const long = "word ".repeat(120).trim();
+  const result = parseProductDescription(
+    JSON.stringify({
+      shortDescription: long,
+      fullDescription: long,
+      tags: ["#Wedding", "LUT", "lut", "", 42, "a", "b", "c", "d", "e", "f", "g"],
+    }),
+  );
+  assert.ok(result.shortDescription.length <= 300);
+  assert.ok(result.fullDescription.length <= 4000);
+  assert.deepEqual(result.tags, ["wedding", "lut", "a", "b", "c", "d", "e", "f"]);
+});
+
+test("description parse rejects unusable model output with 502", () => {
+  for (const bad of ["not json", "{}", JSON.stringify({ shortDescription: "short" })]) {
+    assert.throws(
+      () => parseProductDescription(bad),
+      (error: unknown) => error instanceof ApiError && error.statusCode === 502,
+    );
+  }
+});
+
+test("description generation uses round-robin keys and returns copy + tags", async () => {
+  resetGroqRoundRobin();
+  const calls: SeenCall[] = [];
+  const fetchFn = mockFetch(calls, () => descriptionOk());
+
+  const result = await generateProductDescription(
+    { name: "Wedding LUT Pack for Premiere Pro", categoryName: "Graphics", fileType: "ZIP" },
+    config(),
+    fetchFn,
+  );
+  assert.equal(result.provider, "groq");
+  assert.ok(result.shortDescription.includes("Premiere Pro"));
+  assert.ok(result.fullDescription.includes("What's inside:"));
+  assert.deepEqual(result.tags, ["wedding", "lut", "premiere pro", "color grading", "video editing"]);
+  assert.deepEqual(calls.map((c) => c.key), ["groq-key-1"]);
+});
+
+test("description generation: no provider configured is a clean 503", async () => {
+  await assert.rejects(
+    generateProductDescription(
+      { name: "Wedding LUT Pack" },
+      config({ groqApiKeys: [], geminiApiKey: undefined }),
+      mockFetch([], () => descriptionOk()),
+    ),
+    (error: unknown) => error instanceof ApiError && error.statusCode === 503,
+  );
+});
+
+test("description generation: every key failing is a 502 without key leak", async () => {
+  resetGroqRoundRobin();
+  const fetchFn = mockFetch([], () => new Response("rate limited", { status: 429 }));
+  await assert.rejects(
+    generateProductDescription({ name: "Wedding LUT Pack" }, config(), fetchFn),
+    (error: unknown) =>
+      error instanceof ApiError &&
+      error.statusCode === 502 &&
+      !error.message.includes("groq-key"),
+  );
+});

@@ -189,26 +189,35 @@ async function runProviders(
   throw new ApiError(502, call.failureMessage);
 }
 
-/** Single-prompt JSON generation (product recommendations). */
+/** Single-prompt JSON generation (recommendations, description generator). */
 export async function generateAiJson(
   prompt: string,
   config: AiProviderConfig,
   fetchFn: typeof fetch = fetch,
+  options: {
+    notConfiguredMessage?: string;
+    failureMessage?: string;
+    temperature?: number;
+  } = {},
 ): Promise<AiGeneration> {
+  const temperature = options.temperature ?? 0.4;
   return runProviders(
     {
       groqBody: {
         messages: [{ role: "user", content: prompt }],
-        temperature: 0.4,
+        temperature,
         response_format: { type: "json_object" },
       },
       geminiBody: {
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+        generationConfig: { responseMimeType: "application/json", temperature },
       },
       requireJson: true,
-      notConfiguredMessage: "AI recommendations are not configured yet",
-      failureMessage: "AI service could not generate recommendations right now",
+      notConfiguredMessage:
+        options.notConfiguredMessage ?? "AI recommendations are not configured yet",
+      failureMessage:
+        options.failureMessage ??
+        "AI service could not generate recommendations right now",
     },
     config,
     fetchFn,
