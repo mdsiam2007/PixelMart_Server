@@ -104,7 +104,7 @@ All responses use `{ success, data, meta? }`; errors use
 | Seller | `POST /api/seller/apply`, `GET /api/seller/application`, `GET /api/seller/dashboard`, `POST/GET/PATCH/DELETE /api/seller/products`, `POST /api/seller/products/:id/update-notice`, `GET /api/seller/sales`, `GET /api/seller/earnings`, `GET /api/seller/reviews`, `PATCH /api/seller/profile`, `POST /api/seller/verification` |
 | Admin | `GET /api/admin/dashboard`, `GET/PATCH /api/admin/users`, `GET /api/admin/sellers`, `PATCH /api/admin/sellers/:id/application`, `GET /api/admin/sellers/verifications`, `PATCH /api/admin/sellers/:id/verification`, `GET/PATCH/DELETE /api/admin/products`, `GET /api/admin/orders`, `GET /api/admin/payments`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id/remove`, `GET/POST/PATCH/DELETE /api/admin/coupons`, `GET/POST/PATCH/DELETE /api/admin/categories` |
 | Payments | `POST /api/payments/webhook` (Stripe, raw body), `GET /api/payments/stripe/verify?session_id=…`, `POST /api/payments/sslcommerz/success\|fail\|cancel\|ipn` |
-| AI | `POST /api/ai/recommend` `{ query, limit? }` |
+| AI | `POST /api/ai/recommend` `{ query, limit? }`, `POST /api/ai/chat` `{ messages: [{ role, content }] }` (guest, rate-limited) |
 | Uploads | `POST /api/uploads/image` `{ image (base64), name? }` — logged-in, ImgBB proxy |
 
 Checkout accepts `{ items: [{ productId, quantity }], couponCode?, gateway }`
@@ -190,6 +190,46 @@ configured or every Groq attempt fails. With no provider configured the
 endpoint returns `503`; when every attempt fails it returns a friendly
 `502` — never a fabricated result, and API keys never appear in
 responses or logs.
+
+## AI Chatbot
+
+`POST /api/ai/chat` powers the PixelMart assistant (floating widget and
+dedicated chat page on the client). Guests may chat — the endpoint is
+rate-limited to 30 requests per 15 minutes per IP, and a logged-in
+blocked account is refused. The client sends the recent history each
+time (the server keeps no chat state):
+
+```json
+{ "messages": [{ "role": "user", "content": "Template ache?" }] }
+```
+
+Validation: at most 20 messages, each `content` at most 2000 characters,
+roles only `user`/`assistant`, and the last message must be from the
+user. The system prompt carries PixelMart's real details (buying,
+selling, payments, downloads, key page paths) plus live context —
+active categories and up to 20 approved products — so the assistant
+suggests real products only and answers in the user's language
+(English, Bangla, or Banglish). It uses the same Groq round-robin
+provider and Gemini fallback as recommendations. Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "reply": "…",
+    "products": [
+      { "id": "…", "name": "…", "price": 29, "rating": 4.8,
+        "thumbnailUrl": "…", "categoryName": "Templates" }
+    ],
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b"
+  }
+}
+```
+
+Suggested product ids are verified against the live catalog (invented
+ids are dropped, at most 4 products). No provider configured => `503`;
+every attempt failed => friendly `502`.
 
 ## Image Uploads (ImgBB proxy)
 
