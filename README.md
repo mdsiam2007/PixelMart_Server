@@ -67,6 +67,28 @@ Protected Express routes use reusable middleware
    products, buyers only see their own orders/reviews, and downloads
    require a verified `paid` order.
 
+**Fast session checks (access/refresh split).** Better Auth provides the
+access-token/refresh-token pattern without a custom token system:
+
+- The long-lived **session cookie** (7-day expiry, refreshed when older
+  than a day via `session.updateAge`) is the *refresh* credential, backed
+  by the `session` collection in MongoDB.
+- The signed **cookie cache** (`session.cookieCache`, `maxAge` 5 minutes)
+  is the short-lived *access* credential: `GET /api/auth/get-session`
+  answers from the signed `session_data` cookie with **no database
+  lookup** while the cache is fresh, then falls back to the database
+  session and re-issues the cache — the refresh step. This removes the
+  per-request MongoDB session lookup that dominated session-check latency
+  on serverless.
+- The **`jwt` plugin** additionally exposes `GET /api/auth/token` (a
+  short-lived signed JWT) plus a JWKS endpoint, so external services can
+  verify access tokens statelessly; the `bearer` plugin accepts the
+  session token as `Authorization: Bearer <token>`.
+- Trade-off: role/block changes can take up to the 5-minute cache window
+  to appear in `get-session` responses, but `verifyToken` always loads
+  the fresh user record from MongoDB (a single `$or` query by id/email),
+  so protected APIs enforce blocking and role changes immediately.
+
 ## API Overview
 
 All responses use `{ success, data, meta? }`; errors use

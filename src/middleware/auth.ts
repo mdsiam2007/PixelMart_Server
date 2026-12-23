@@ -8,15 +8,14 @@ import { ApiError } from "../utils/ApiError.js";
 import { idString } from "../utils/serialize.js";
 
 async function findFreshUser(sessionUser: { id: string; email: string }): Promise<UserDoc | null> {
+  // One query instead of up to three sequential lookups: the session user
+  // id may be stored as an ObjectId or a plain string depending on how the
+  // account was created, and email is the final fallback.
   const candidates: Array<Record<string, unknown>> = [];
   if (ObjectId.isValid(sessionUser.id)) candidates.push({ _id: new ObjectId(sessionUser.id) });
   candidates.push({ _id: sessionUser.id });
   candidates.push({ email: sessionUser.email.toLowerCase() });
-  for (const query of candidates) {
-    const user = await users().findOne(query as never);
-    if (user) return user;
-  }
-  return null;
+  return users().findOne({ $or: candidates } as never);
 }
 
 /**
