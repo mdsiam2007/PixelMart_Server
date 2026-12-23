@@ -8,8 +8,11 @@ them. Programming Hero Assignment 10 (web-14).
 
 ## Links
 
-- **Live API**: _To be added after production deployment_
+- **Live API**: https://pixelmart-server-six.vercel.app
+- **Health Check**: https://pixelmart-server-six.vercel.app/api/health
+- **Live Client**: https://pixelmart-psi.vercel.app
 - **Client Repository**: https://github.com/mdsiam2007/PixelMart
+- **Server Repository**: https://github.com/mdsiam2007/PixelMart_Server
 
 ## Key Features
 
