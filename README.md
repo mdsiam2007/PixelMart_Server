@@ -28,7 +28,8 @@ them. Programming Hero Assignment 10 (web-14).
   backup) — both initiated and verified strictly on the backend, with an
   idempotent shared "order paid" transition (10% platform commission,
   90% seller net)
-- AI-powered product recommendations through the backend (Gemini)
+- AI-powered product recommendations through the backend (Groq with
+  round-robin API key rotation and model/key failover, Gemini fallback)
 - All 5 optional features: wishlist, product comparison (max 3), coupons,
   seller verification badge, product update notifications
 - Security: `helmet`, strict CORS (`CLIENT_URL`, credentials), rate limiting
@@ -166,11 +167,29 @@ configured yet") and the other gateway keeps working.
 ## AI Recommendations
 
 `POST /api/ai/recommend` sends the approved product catalog as context to
-Gemini (`AI_API_KEY`, optional `AI_MODEL`, default `gemini-2.5-flash`)
-through the backend and returns matched products with reasons. Only
-product ids that exist in the catalog are returned. Without a key the
-endpoint returns `503`; upstream failures return a friendly `502` — never
-a fabricated result.
+an AI provider through the backend and returns matched products with
+reasons. Only product ids that exist in the catalog are returned.
+
+**Groq is the primary provider.** Configure one or more keys with
+`GROQ_API_KEYS` (comma-separated; a single `GROQ_API_KEY` also works).
+Requests rotate **round-robin** across the keys — each request starts
+from the next key in rotation, spreading load and rate limits — and a
+key that fails with `429`/`401`/`403`/`5xx`/timeout fails over to the
+next key. The default model is `openai/gpt-oss-120b` (`GROQ_MODEL`);
+when every key fails on it, the fallback model `openai/gpt-oss-20b`
+(`GROQ_FALLBACK_MODEL`, set empty to disable) is tried in the same key
+order. (The older `llama-3.3-70b-versatile` / `llama-3.1-8b-instant`
+models were shut down on Groq's free/developer tiers, so they are not
+used.) The round-robin counter is module-level, so on serverless each
+warm instance rotates independently rather than through one global
+counter.
+
+**Gemini is the last resort**: with `AI_API_KEY` set (optional
+`AI_MODEL`, default `gemini-2.5-flash`), it is used when no Groq key is
+configured or every Groq attempt fails. With no provider configured the
+endpoint returns `503`; when every attempt fails it returns a friendly
+`502` — never a fabricated result, and API keys never appear in
+responses or logs.
 
 ## Image Uploads (ImgBB proxy)
 
@@ -229,7 +248,8 @@ See `.env.example` for the full documented list: `PORT`, `NODE_ENV`,
 `BETTER_AUTH_URL`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, `SSLCOMMERZ_IS_LIVE`,
-`USD_TO_BDT_RATE`, `AI_API_KEY`, `AI_MODEL`, `IMGBB_API_KEY`,
+`USD_TO_BDT_RATE`, `GROQ_API_KEYS`, `GROQ_API_KEY`, `GROQ_MODEL`,
+`GROQ_FALLBACK_MODEL`, `AI_API_KEY`, `AI_MODEL`, `IMGBB_API_KEY`,
 `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 
 ## Deployment (Vercel)
