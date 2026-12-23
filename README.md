@@ -204,7 +204,10 @@ The API deploys to Vercel as a serverless function: the build command
 compiles `src/` to `dist/` and plain-ESM `api/index.mjs` exports the
 Express app from `createApp()`; `vercel.json` rewrites
 every path to it, so all routes (`/`, `/api/health`, `/api/auth/*`, …)
-behave exactly as they do under `npm start`. MongoDB connects lazily
+behave exactly as they do under `npm start`. `vercel.json` pins
+`"framework": null` (with explicit `buildCommand`/`outputDirectory`) so
+Vercel does not apply its Express framework preset, whose own
+TypeScript check rejects this codebase's module setup. MongoDB connects lazily
 on the first API request and the client is cached at module scope for
 warm invocations. Set the environment variables below in the Vercel
 project (never commit a real `.env`), with `BETTER_AUTH_URL` set to
