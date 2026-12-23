@@ -1,13 +1,13 @@
 import { ObjectId } from "mongodb";
-import { auth } from "./auth";
-import { env } from "./config/env";
-import { categories, orders, payments, products, reviews, users } from "./db/collections";
-import { connectDb, getMongoClient } from "./db/mongo";
-import type { ProductDoc, UserDoc } from "./types";
-import { effectivePrice, roundMoney, splitCommission } from "./utils/pricing";
-import { slugify } from "./utils/slug";
-import { getPlatformDoc, listCoupons, saveCoupons } from "./modules/coupons/coupons.service";
-import { refreshProductRating } from "./modules/reviews/reviews.service";
+import { auth } from "./auth.js";
+import { env } from "./config/env.js";
+import { categories, orders, payments, products, reviews, users } from "./db/collections.js";
+import { connectDb, getMongoClient } from "./db/mongo.js";
+import type { ProductDoc, UserDoc } from "./types/index.js";
+import { effectivePrice, roundMoney, splitCommission } from "./utils/pricing.js";
+import { slugify } from "./utils/slug.js";
+import { getPlatformDoc, listCoupons, saveCoupons } from "./modules/coupons/coupons.service.js";
+import { refreshProductRating } from "./modules/reviews/reviews.service.js";
 
 /**
  * Idempotent seed: safe to run repeatedly.

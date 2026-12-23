@@ -1,10 +1,10 @@
 import express, { Router } from "express";
-import { verifyToken } from "../../middleware/auth";
-import { paymentRateLimit } from "../../middleware/rateLimit";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import * as controller from "./payments.controller";
-import { sslcommerzCallbackBody, stripeVerifyQuery } from "./payments.validation";
+import { verifyToken } from "../../middleware/auth.js";
+import { paymentRateLimit } from "../../middleware/rateLimit.js";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import * as controller from "./payments.controller.js";
+import { sslcommerzCallbackBody, stripeVerifyQuery } from "./payments.validation.js";
 
 export const paymentsRouter = Router();
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { objectIdString, paginationQuery } from "../../utils/validation";
+import { objectIdString, paginationQuery } from "../../utils/validation.js";
 
 export const sellerApplyBody = z.object({
   storeName: z.string().trim().min(2).max(100),

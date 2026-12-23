@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkoutBody } from "../modules/orders/orders.validation";
-import { productListQuery } from "../modules/products/products.validation";
-import { isValidSslcommerzPayment, usdToBdt } from "../modules/payments/sslcommerz.service";
-import { checkCoupon, effectivePrice, splitCommission } from "../utils/pricing";
-import { publicProduct } from "../utils/serialize";
-import { slugify } from "../utils/slug";
-import { passwordSchema } from "../utils/validation";
-import type { Coupon, OrderDoc, ProductDoc } from "../types";
+import { checkoutBody } from "../modules/orders/orders.validation.js";
+import { productListQuery } from "../modules/products/products.validation.js";
+import { isValidSslcommerzPayment, usdToBdt } from "../modules/payments/sslcommerz.service.js";
+import { checkCoupon, effectivePrice, splitCommission } from "../utils/pricing.js";
+import { publicProduct } from "../utils/serialize.js";
+import { slugify } from "../utils/slug.js";
+import { passwordSchema } from "../utils/validation.js";
+import type { Coupon, OrderDoc, ProductDoc } from "../types/index.js";
 
 test("effectivePrice prefers a positive discount price", () => {
   assert.equal(effectivePrice({ regularPrice: 100, discountPrice: 80 }), 80);

@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/respond";
-import { listActiveCategories } from "./categories.service";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/respond.js";
+import { listActiveCategories } from "./categories.service.js";
 
 export const categoriesRouter = Router();
 

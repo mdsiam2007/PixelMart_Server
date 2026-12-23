@@ -1,4 +1,4 @@
-import type { Coupon } from "../types";
+import type { Coupon } from "../types/index.js";
 
 export const PLATFORM_COMMISSION_RATE = 0.1;
 

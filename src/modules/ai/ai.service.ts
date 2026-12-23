@@ -1,9 +1,9 @@
-import { env } from "../../config/env";
-import { products } from "../../db/collections";
-import { ApiError } from "../../utils/ApiError";
-import { publicProduct } from "../../utils/serialize";
-import type { ProductDoc } from "../../types";
-import { publicProductPipeline } from "../products/products.service";
+import { env } from "../../config/env.js";
+import { products } from "../../db/collections.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { publicProduct } from "../../utils/serialize.js";
+import type { ProductDoc } from "../../types/index.js";
+import { publicProductPipeline } from "../products/products.service.js";
 
 interface AiPick {
   productId: string;

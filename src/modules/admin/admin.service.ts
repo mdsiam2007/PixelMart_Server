@@ -1,14 +1,14 @@
 import { ObjectId } from "mongodb";
-import { categories, orders, payments, products, reviews, users } from "../../db/collections";
-import type { Role, UserDoc } from "../../types";
-import { ApiError } from "../../utils/ApiError";
-import { roundMoney } from "../../utils/pricing";
-import { privateProduct, publicUser } from "../../utils/serialize";
-import { escapeRegex, slugify } from "../../utils/slug";
-import { PLATFORM_DOC_SLUG } from "../categories/categories.service";
-import { listCoupons, saveCoupons } from "../coupons/coupons.service";
-import { serializeOrder } from "../orders/orders.service";
-import { refreshProductRating } from "../reviews/reviews.service";
+import { categories, orders, payments, products, reviews, users } from "../../db/collections.js";
+import type { Role, UserDoc } from "../../types/index.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { roundMoney } from "../../utils/pricing.js";
+import { privateProduct, publicUser } from "../../utils/serialize.js";
+import { escapeRegex, slugify } from "../../utils/slug.js";
+import { PLATFORM_DOC_SLUG } from "../categories/categories.service.js";
+import { listCoupons, saveCoupons } from "../coupons/coupons.service.js";
+import { serializeOrder } from "../orders/orders.service.js";
+import { refreshProductRating } from "../reviews/reviews.service.js";
 import type { z } from "zod";
 import type {
   adminUserUpdateBody,
@@ -18,7 +18,7 @@ import type {
   couponUpdateBody,
   productStatusBody,
   sellerDecisionBody,
-} from "./admin.validation";
+} from "./admin.validation.js";
 
 /* ---------------- Admin dashboard (aggregation) ---------------- */
 

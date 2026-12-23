@@ -1,9 +1,9 @@
 import { ObjectId } from "mongodb";
-import { products, users } from "../../db/collections";
-import { ApiError } from "../../utils/ApiError";
-import { publicProductPipeline } from "../products/products.service";
-import { publicProduct } from "../../utils/serialize";
-import type { ProductDoc } from "../../types";
+import { products, users } from "../../db/collections.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { publicProductPipeline } from "../products/products.service.js";
+import { publicProduct } from "../../utils/serialize.js";
+import type { ProductDoc } from "../../types/index.js";
 
 async function userObjectId(userId: string): Promise<ObjectId> {
   if (!ObjectId.isValid(userId)) throw new ApiError(401, "Invalid user session");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Server } from "node:http";
-import { createApp } from "../app";
+import { createApp } from "../app.js";
 
 let server: Server;
 let base = "";

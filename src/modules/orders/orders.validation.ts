@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { objectIdString } from "../../utils/validation";
+import { objectIdString } from "../../utils/validation.js";
 
 export const checkoutBody = z.object({
   items: z

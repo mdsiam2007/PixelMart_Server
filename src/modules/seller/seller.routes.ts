@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { verifyBuyer, verifySeller, verifyToken } from "../../middleware/auth";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { idParam } from "../../utils/validation";
-import * as controller from "./seller.controller";
+import { verifyBuyer, verifySeller, verifyToken } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { idParam } from "../../utils/validation.js";
+import * as controller from "./seller.controller.js";
 import {
   createProductBody,
   sellerApplyBody,
@@ -14,7 +14,7 @@ import {
   updateNoticeBody,
   updateProductBody,
   verificationBody,
-} from "./seller.validation";
+} from "./seller.validation.js";
 
 export const sellerRouter = Router();
 

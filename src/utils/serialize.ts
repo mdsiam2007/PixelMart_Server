@@ -1,5 +1,5 @@
-import type { ProductDoc, UserDoc } from "../types";
-import { effectivePrice } from "./pricing";
+import type { ProductDoc, UserDoc } from "../types/index.js";
+import { effectivePrice } from "./pricing.js";
 
 export function idString(value: unknown): string {
   return value != null ? String(value) : "";

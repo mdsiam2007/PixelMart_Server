@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
-import { ApiError } from "../utils/ApiError";
+import { ApiError } from "../utils/ApiError.js";
 
 export function notFoundHandler(_req: Request, res: Response): void {
   res.status(404).json({ success: false, message: "Route not found" });

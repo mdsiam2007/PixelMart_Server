@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginationQuery } from "../../utils/validation";
+import { paginationQuery } from "../../utils/validation.js";
 
 export const buyerListQuery = z.object({ ...paginationQuery });
 

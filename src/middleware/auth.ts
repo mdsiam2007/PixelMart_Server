@@ -1,11 +1,11 @@
 import type { NextFunction, Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import { fromNodeHeaders } from "better-auth/node";
-import { auth } from "../auth";
-import { users } from "../db/collections";
-import type { Role, UserDoc } from "../types";
-import { ApiError } from "../utils/ApiError";
-import { idString } from "../utils/serialize";
+import { auth } from "../auth.js";
+import { users } from "../db/collections.js";
+import type { Role, UserDoc } from "../types/index.js";
+import { ApiError } from "../utils/ApiError.js";
+import { idString } from "../utils/serialize.js";
 
 async function findFreshUser(sessionUser: { id: string; email: string }): Promise<UserDoc | null> {
   const candidates: Array<Record<string, unknown>> = [];

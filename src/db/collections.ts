@@ -1,6 +1,6 @@
 import type { Collection } from "mongodb";
-import { getDb } from "./mongo";
-import type { CategoryDoc, OrderDoc, PaymentDoc, ProductDoc, ReviewDoc, UserDoc } from "../types";
+import { getDb } from "./mongo.js";
+import type { CategoryDoc, OrderDoc, PaymentDoc, ProductDoc, ReviewDoc, UserDoc } from "../types/index.js";
 
 /** The six mandatory domain collections. Better Auth additionally manages its
  *  own session/account/verification collections; its user records live in the

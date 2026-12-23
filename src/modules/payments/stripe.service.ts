@@ -1,7 +1,7 @@
 import Stripe from "stripe";
-import { env } from "../../config/env";
-import type { OrderDoc } from "../../types";
-import { ApiError } from "../../utils/ApiError";
+import { env } from "../../config/env.js";
+import type { OrderDoc } from "../../types/index.js";
+import { ApiError } from "../../utils/ApiError.js";
 
 let stripe: Stripe | null = null;
 

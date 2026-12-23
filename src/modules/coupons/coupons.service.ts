@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
-import { categories } from "../../db/collections";
-import type { Coupon } from "../../types";
-import { PLATFORM_DOC_SLUG } from "../categories/categories.service";
+import { categories } from "../../db/collections.js";
+import type { Coupon } from "../../types/index.js";
+import { PLATFORM_DOC_SLUG } from "../categories/categories.service.js";
 
 /**
  * Optional 3 — coupons are embedded in a platform document inside the
