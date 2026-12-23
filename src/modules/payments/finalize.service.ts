@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
-import { orders, payments, products } from "../../db/collections";
-import type { OrderDoc } from "../../types";
-import { markCouponUsed } from "../coupons/coupons.service";
+import { orders, payments, products } from "../../db/collections.js";
+import type { OrderDoc } from "../../types/index.js";
+import { markCouponUsed } from "../coupons/coupons.service.js";
 
 export interface FinalizeInput {
   gateway: "stripe" | "sslcommerz";

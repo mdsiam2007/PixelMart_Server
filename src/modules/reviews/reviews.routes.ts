@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { verifyBuyer, verifyToken } from "../../middleware/auth";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { idParam } from "../../utils/validation";
-import * as controller from "./reviews.controller";
-import { createReviewBody, myReviewsQuery, updateReviewBody } from "./reviews.validation";
+import { verifyBuyer, verifyToken } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { idParam } from "../../utils/validation.js";
+import * as controller from "./reviews.controller.js";
+import { createReviewBody, myReviewsQuery, updateReviewBody } from "./reviews.validation.js";
 
 export const reviewsRouter = Router();
 reviewsRouter.use(verifyToken, verifyBuyer);

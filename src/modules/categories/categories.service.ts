@@ -1,4 +1,4 @@
-import { categories } from "../../db/collections";
+import { categories } from "../../db/collections.js";
 
 export const PLATFORM_DOC_SLUG = "__platform__";
 

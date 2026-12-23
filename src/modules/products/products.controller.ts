@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
-import { ok, pageMeta } from "../../utils/respond";
-import * as service from "./products.service";
-import type { ProductListQuery } from "./products.validation";
+import { ok, pageMeta } from "../../utils/respond.js";
+import * as service from "./products.service.js";
+import type { ProductListQuery } from "./products.validation.js";
 
 export async function listProducts(req: Request, res: Response): Promise<void> {
   const query = req.query as unknown as ProductListQuery;

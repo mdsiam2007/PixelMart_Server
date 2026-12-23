@@ -1,10 +1,10 @@
 import { ObjectId, type Document } from "mongodb";
-import { categories, products, reviews, users } from "../../db/collections";
-import type { ProductDoc } from "../../types";
-import { ApiError } from "../../utils/ApiError";
-import { publicProduct } from "../../utils/serialize";
-import { escapeRegex } from "../../utils/slug";
-import type { ProductListQuery } from "./products.validation";
+import { categories, products, reviews, users } from "../../db/collections.js";
+import type { ProductDoc } from "../../types/index.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { publicProduct } from "../../utils/serialize.js";
+import { escapeRegex } from "../../utils/slug.js";
+import type { ProductListQuery } from "./products.validation.js";
 
 const SORTS: Record<ProductListQuery["sort"], Document> = {
   price_asc: { effectivePrice: 1, createdAt: -1 },

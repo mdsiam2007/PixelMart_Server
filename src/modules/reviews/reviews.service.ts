@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
-import { orders, products, reviews } from "../../db/collections";
-import { ApiError } from "../../utils/ApiError";
-import { roundMoney } from "../../utils/pricing";
+import { orders, products, reviews } from "../../db/collections.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { roundMoney } from "../../utils/pricing.js";
 
 async function refreshProductRating(productId: string): Promise<void> {
   const [stats] = await reviews()

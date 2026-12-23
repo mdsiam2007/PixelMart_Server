@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { ok, pageMeta } from "../../utils/respond";
-import * as service from "./reviews.service";
+import { ok, pageMeta } from "../../utils/respond.js";
+import * as service from "./reviews.service.js";
 
 export async function create(req: Request, res: Response): Promise<void> {
   ok(res, await service.createReview(req.user!.id, req.body), 201);

@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { verifyAdmin, verifyToken } from "../../middleware/auth";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { idParam } from "../../utils/validation";
-import * as controller from "./admin.controller";
+import { verifyAdmin, verifyToken } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { idParam } from "../../utils/validation.js";
+import * as controller from "./admin.controller.js";
 import {
   adminOrdersQuery,
   adminPaymentsQuery,
@@ -20,7 +20,7 @@ import {
   productStatusBody,
   reviewRemoveBody,
   sellerDecisionBody,
-} from "./admin.validation";
+} from "./admin.validation.js";
 
 export const adminRouter = Router();
 adminRouter.use(verifyToken, verifyAdmin);

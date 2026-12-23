@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { idParam } from "../../utils/validation";
-import * as controller from "./products.controller";
-import { compareQuery, productListQuery } from "./products.validation";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { idParam } from "../../utils/validation.js";
+import * as controller from "./products.controller.js";
+import { compareQuery, productListQuery } from "./products.validation.js";
 
 export const productsRouter = Router();
 

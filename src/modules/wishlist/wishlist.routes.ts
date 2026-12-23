@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { verifyBuyer, verifyToken } from "../../middleware/auth";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/respond";
-import * as service from "./wishlist.service";
-import { wishlistBody, wishlistParam } from "./wishlist.validation";
+import { verifyBuyer, verifyToken } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/respond.js";
+import * as service from "./wishlist.service.js";
+import { wishlistBody, wishlistParam } from "./wishlist.validation.js";
 
 export const wishlistRouter = Router();
 wishlistRouter.use(verifyToken, verifyBuyer);

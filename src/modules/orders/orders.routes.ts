@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { verifyBuyer, verifyToken } from "../../middleware/auth";
-import { paymentRateLimit } from "../../middleware/rateLimit";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { idParam } from "../../utils/validation";
-import * as controller from "./orders.controller";
-import { checkoutBody } from "./orders.validation";
+import { verifyBuyer, verifyToken } from "../../middleware/auth.js";
+import { paymentRateLimit } from "../../middleware/rateLimit.js";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { idParam } from "../../utils/validation.js";
+import * as controller from "./orders.controller.js";
+import { checkoutBody } from "./orders.validation.js";
 
 export const ordersRouter = Router();
 ordersRouter.post(

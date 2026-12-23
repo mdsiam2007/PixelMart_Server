@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { ok, pageMeta } from "../../utils/respond";
-import * as service from "./seller.service";
+import { ok, pageMeta } from "../../utils/respond.js";
+import * as service from "./seller.service.js";
 
 export async function apply(req: Request, res: Response): Promise<void> {
   ok(res, await service.applyAsSeller(req.user!.id, req.body), 201);

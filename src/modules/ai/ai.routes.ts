@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { aiRateLimit } from "../../middleware/rateLimit";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/respond";
-import { recommendProducts } from "./ai.service";
-import { recommendBody } from "./ai.validation";
+import { aiRateLimit } from "../../middleware/rateLimit.js";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/respond.js";
+import { recommendProducts } from "./ai.service.js";
+import { recommendBody } from "./ai.validation.js";
 
 export const aiRouter = Router();
 

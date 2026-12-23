@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { ok } from "../../utils/respond";
-import * as service from "./orders.service";
+import { ok } from "../../utils/respond.js";
+import * as service from "./orders.service.js";
 
 export async function checkout(req: Request, res: Response): Promise<void> {
   ok(res, await service.checkout(req.user!, req.body), 201);

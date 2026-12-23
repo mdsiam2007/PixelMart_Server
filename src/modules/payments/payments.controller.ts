@@ -1,12 +1,12 @@
 import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
-import { env } from "../../config/env";
-import { orders } from "../../db/collections";
-import { ApiError } from "../../utils/ApiError";
-import { ok } from "../../utils/respond";
-import { finalizePaidOrder, markOrderUnpaid } from "./finalize.service";
-import { retrieveStripeSession, verifyStripeWebhook } from "./stripe.service";
-import { isValidSslcommerzPayment, validateSslcommerzPayment } from "./sslcommerz.service";
+import { env } from "../../config/env.js";
+import { orders } from "../../db/collections.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { ok } from "../../utils/respond.js";
+import { finalizePaidOrder, markOrderUnpaid } from "./finalize.service.js";
+import { retrieveStripeSession, verifyStripeWebhook } from "./stripe.service.js";
+import { isValidSslcommerzPayment, validateSslcommerzPayment } from "./sslcommerz.service.js";
 
 /** POST /api/payments/webhook — raw body, signature verified. */
 export async function stripeWebhook(req: Request, res: Response): Promise<void> {

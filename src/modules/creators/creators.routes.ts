@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { validate } from "../../middleware/validate";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/respond";
-import { idParam } from "../../utils/validation";
-import { featuredCreators, featuredReviews, sellerPublicProfile } from "../products/products.service";
+import { validate } from "../../middleware/validate.js";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/respond.js";
+import { idParam } from "../../utils/validation.js";
+import { featuredCreators, featuredReviews, sellerPublicProfile } from "../products/products.service.js";
 
 export const creatorsRouter = Router();
 creatorsRouter.get(

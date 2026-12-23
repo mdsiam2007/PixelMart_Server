@@ -1,6 +1,6 @@
-import { createApp } from "./app";
-import { env, missingProductionEnv } from "./config/env";
-import { connectDb } from "./db/mongo";
+import { createApp } from "./app.js";
+import { env, missingProductionEnv } from "./config/env.js";
+import { connectDb } from "./db/mongo.js";
 
 async function start(): Promise<void> {
   const missing = missingProductionEnv();

@@ -2,8 +2,8 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, jwt } from "better-auth/plugins";
-import { env } from "./config/env";
-import { getDbHandle, getMongoClient } from "./db/mongo";
+import { env } from "./config/env.js";
+import { getDbHandle, getMongoClient } from "./db/mongo.js";
 
 /**
  * Better Auth configuration.

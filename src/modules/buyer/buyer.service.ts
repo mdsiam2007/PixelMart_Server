@@ -1,9 +1,9 @@
 import { ObjectId } from "mongodb";
-import { orders, products, reviews, users } from "../../db/collections";
-import { ApiError } from "../../utils/ApiError";
-import { roundMoney } from "../../utils/pricing";
-import { publicUser } from "../../utils/serialize";
-import { serializeOrder } from "../orders/orders.service";
+import { orders, products, reviews, users } from "../../db/collections.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { roundMoney } from "../../utils/pricing.js";
+import { publicUser } from "../../utils/serialize.js";
+import { serializeOrder } from "../orders/orders.service.js";
 
 export async function buyerDashboard(buyerId: string) {
   const [stats] = await orders()

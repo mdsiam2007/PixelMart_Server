@@ -1,11 +1,11 @@
 import { ObjectId } from "mongodb";
-import { categories, orders, products, reviews, users } from "../../db/collections";
-import type { ProductDoc } from "../../types";
-import { ApiError } from "../../utils/ApiError";
-import { roundMoney } from "../../utils/pricing";
-import { privateProduct, publicUser } from "../../utils/serialize";
-import { escapeRegex, slugify } from "../../utils/slug";
-import { PLATFORM_DOC_SLUG } from "../categories/categories.service";
+import { categories, orders, products, reviews, users } from "../../db/collections.js";
+import type { ProductDoc } from "../../types/index.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { roundMoney } from "../../utils/pricing.js";
+import { privateProduct, publicUser } from "../../utils/serialize.js";
+import { escapeRegex, slugify } from "../../utils/slug.js";
+import { PLATFORM_DOC_SLUG } from "../categories/categories.service.js";
 import type { z } from "zod";
 import type {
   createProductBody,
@@ -13,7 +13,7 @@ import type {
   sellerProfileBody,
   updateNoticeBody,
   updateProductBody,
-} from "./seller.validation";
+} from "./seller.validation.js";
 
 function userObjectId(userId: string): ObjectId {
   if (!ObjectId.isValid(userId)) throw new ApiError(401, "Invalid user session");

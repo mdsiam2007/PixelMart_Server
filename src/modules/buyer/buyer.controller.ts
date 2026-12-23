@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { ok, pageMeta } from "../../utils/respond";
-import * as service from "./buyer.service";
+import { ok, pageMeta } from "../../utils/respond.js";
+import * as service from "./buyer.service.js";
 
 export async function dashboard(req: Request, res: Response): Promise<void> {
   ok(res, await service.buyerDashboard(req.user!.id));

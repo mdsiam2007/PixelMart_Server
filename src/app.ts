@@ -2,29 +2,29 @@ import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import { toNodeHandler } from "better-auth/node";
-import { auth } from "./auth";
-import { env } from "./config/env";
-import { dbStatus } from "./db/mongo";
-import { requireDb } from "./middleware/ensureDb";
-import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
-import { authRateLimit } from "./middleware/rateLimit";
-import { adminRouter } from "./modules/admin/admin.routes";
-import { aiRouter } from "./modules/ai/ai.routes";
-import { buyerRouter } from "./modules/buyer/buyer.routes";
-import { categoriesRouter } from "./modules/categories/categories.routes";
+import { auth } from "./auth.js";
+import { env } from "./config/env.js";
+import { dbStatus } from "./db/mongo.js";
+import { requireDb } from "./middleware/ensureDb.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { authRateLimit } from "./middleware/rateLimit.js";
+import { adminRouter } from "./modules/admin/admin.routes.js";
+import { aiRouter } from "./modules/ai/ai.routes.js";
+import { buyerRouter } from "./modules/buyer/buyer.routes.js";
+import { categoriesRouter } from "./modules/categories/categories.routes.js";
 import {
   creatorsRouter,
   featuredReviewsRouter,
   sellersPublicRouter,
-} from "./modules/creators/creators.routes";
-import { downloadRouter, ordersRouter } from "./modules/orders/orders.routes";
-import { stripeWebhook } from "./modules/payments/payments.controller";
-import { paymentsRouter } from "./modules/payments/payments.routes";
-import { productsRouter } from "./modules/products/products.routes";
-import { reviewsRouter } from "./modules/reviews/reviews.routes";
-import { sellerRouter } from "./modules/seller/seller.routes";
-import { wishlistRouter } from "./modules/wishlist/wishlist.routes";
-import { asyncHandler } from "./utils/asyncHandler";
+} from "./modules/creators/creators.routes.js";
+import { downloadRouter, ordersRouter } from "./modules/orders/orders.routes.js";
+import { stripeWebhook } from "./modules/payments/payments.controller.js";
+import { paymentsRouter } from "./modules/payments/payments.routes.js";
+import { productsRouter } from "./modules/products/products.routes.js";
+import { reviewsRouter } from "./modules/reviews/reviews.routes.js";
+import { sellerRouter } from "./modules/seller/seller.routes.js";
+import { wishlistRouter } from "./modules/wishlist/wishlist.routes.js";
+import { asyncHandler } from "./utils/asyncHandler.js";
 
 export function createApp(): Express {
   const app = express();

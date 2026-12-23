@@ -1,16 +1,16 @@
 import { ObjectId } from "mongodb";
-import { orders, products, users } from "../../db/collections";
-import type { OrderDoc, OrderItem } from "../../types";
-import { ApiError } from "../../utils/ApiError";
-import { checkCoupon, effectivePrice, roundMoney, splitCommission } from "../../utils/pricing";
-import { findCoupon } from "../coupons/coupons.service";
+import { orders, products, users } from "../../db/collections.js";
+import type { OrderDoc, OrderItem } from "../../types/index.js";
+import { ApiError } from "../../utils/ApiError.js";
+import { checkCoupon, effectivePrice, roundMoney, splitCommission } from "../../utils/pricing.js";
+import { findCoupon } from "../coupons/coupons.service.js";
 import {
   createSslcommerzSession,
   sslcommerzConfigured,
   usdToBdt,
-} from "../payments/sslcommerz.service";
-import { createStripeCheckoutSession, stripeConfigured } from "../payments/stripe.service";
-import type { CheckoutBody } from "./orders.validation";
+} from "../payments/sslcommerz.service.js";
+import { createStripeCheckoutSession, stripeConfigured } from "../payments/stripe.service.js";
+import type { CheckoutBody } from "./orders.validation.js";
 
 export function serializeOrder(order: OrderDoc): Record<string, unknown> {
   return { ...order, _id: String(order._id), id: String(order._id) };

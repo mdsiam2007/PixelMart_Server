@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { objectIdString, paginationQuery } from "../../utils/validation";
+import { objectIdString, paginationQuery } from "../../utils/validation.js";
 
 export const createReviewBody = z.object({
   productId: objectIdString,

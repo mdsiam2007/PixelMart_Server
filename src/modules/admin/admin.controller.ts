@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { ok, pageMeta } from "../../utils/respond";
-import * as service from "./admin.service";
+import { ok, pageMeta } from "../../utils/respond.js";
+import * as service from "./admin.service.js";
 
 type PageQuery = { page: number; limit: number };
 
