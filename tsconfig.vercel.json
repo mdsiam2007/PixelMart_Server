@@ -1,1 +1,0 @@
-{"compilerOptions":{"noEmit":true,"outDir":"dist-vercel-check","rootDir":"."},"exclude":["node_modules","dist"],"extends":"./tsconfig.json","include":["api/**/*.ts","src/**/*.ts"]}
