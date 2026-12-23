@@ -9,6 +9,13 @@ function optional(name: string): string | undefined {
   return value ? value : undefined;
 }
 
+function list(name: string): string[] {
+  return (process.env[name] ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   isProduction,
@@ -33,6 +40,17 @@ export const env = {
   imgbbApiKey: optional("IMGBB_API_KEY"),
   aiApiKey: optional("AI_API_KEY"),
   aiModel: optional("AI_MODEL") ?? "gemini-2.5-flash",
+  // Groq is the primary AI provider. Keys rotate round-robin per request
+  // with failover to the next key on 429/401/403/5xx/timeout, then to the
+  // fallback model, then to Gemini (AI_API_KEY) if configured. Backend
+  // env only — keys are never exposed to the frontend.
+  groqApiKeys: [...new Set([...list("GROQ_API_KEYS"), ...list("GROQ_API_KEY")])],
+  groqModel: optional("GROQ_MODEL") ?? "openai/gpt-oss-120b",
+  // Unset => default fallback model; set to an empty value to disable it.
+  groqFallbackModel:
+    process.env.GROQ_FALLBACK_MODEL === undefined
+      ? "openai/gpt-oss-20b"
+      : optional("GROQ_FALLBACK_MODEL"),
   adminEmail: optional("ADMIN_EMAIL"),
   adminPassword: optional("ADMIN_PASSWORD"),
   adminName: optional("ADMIN_NAME") ?? "PixelMart Admin",

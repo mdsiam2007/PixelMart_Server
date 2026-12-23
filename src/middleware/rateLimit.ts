@@ -18,6 +18,15 @@ export const aiRateLimit = rateLimit({
   message: json,
 });
 
+/** Chatbot is guest-accessible, so it gets a strict per-IP limit. */
+export const chatRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: json,
+});
+
 export const uploadRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 60,
