@@ -1,0 +1,79 @@
+import type { NextFunction, Request, Response } from "express";
+import { ObjectId } from "mongodb";
+import { fromNodeHeaders } from "better-auth/node";
+import { auth } from "../auth";
+import { users } from "../db/collections";
+import type { Role, UserDoc } from "../types";
+import { ApiError } from "../utils/ApiError";
+import { idString } from "../utils/serialize";
+
+async function findFreshUser(sessionUser: { id: string; email: string }): Promise<UserDoc | null> {
+  const candidates: Array<Record<string, unknown>> = [];
+  if (ObjectId.isValid(sessionUser.id)) candidates.push({ _id: new ObjectId(sessionUser.id) });
+  candidates.push({ _id: sessionUser.id });
+  candidates.push({ email: sessionUser.email.toLowerCase() });
+  for (const query of candidates) {
+    const user = await users().findOne(query as never);
+    if (user) return user;
+  }
+  return null;
+}
+
+/**
+ * Challenge 4 — verifyToken.
+ * Identity comes only from the verified Better Auth session (cookie or
+ * Bearer session token; a JWT from /api/auth/token can also be presented to
+ * Better Auth). The fresh user record is then loaded from MongoDB so role
+ * changes and blocking take effect immediately. Client-supplied userId/role
+ * values are never trusted.
+ */
+export async function verifyToken(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  try {
+    const hasCredential =
+      Boolean(req.headers.authorization) || Boolean(req.headers.cookie);
+    if (!hasCredential) throw new ApiError(401, "Authentication required");
+
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    if (!session?.user) throw new ApiError(401, "Invalid or expired session");
+
+    const fresh = await findFreshUser({ id: session.user.id, email: session.user.email });
+    if (!fresh) throw new ApiError(401, "User account no longer exists");
+    if ((fresh.status ?? "active") === "blocked") {
+      throw new ApiError(403, "Your account has been blocked by the admin");
+    }
+
+    req.user = {
+      id: idString(fresh._id),
+      name: fresh.name,
+      email: fresh.email,
+      role: fresh.role ?? "buyer",
+      status: fresh.status ?? "active",
+      profileImage: fresh.profileImage ?? null,
+    };
+    next();
+  } catch (error) {
+    if (error instanceof ApiError) {
+      next(error);
+      return;
+    }
+    next(new ApiError(401, "Invalid or expired session"));
+  }
+}
+
+function requireRole(...roles: Role[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      next(new ApiError(401, "Authentication required"));
+      return;
+    }
+    if (!roles.includes(req.user.role)) {
+      next(new ApiError(403, "You do not have permission to perform this action"));
+      return;
+    }
+    next();
+  };
+}
+
+export const verifyAdmin = requireRole("admin");
+export const verifySeller = requireRole("seller");
+export const verifyBuyer = requireRole("buyer");

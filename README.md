@@ -1,25 +1,209 @@
 # PixelMart — Digital Product Marketplace (Server)
 
-Express.js + TypeScript + MongoDB backend for the PixelMart multi-vendor digital marketplace.
+Express.js + TypeScript + MongoDB backend for **PixelMart**, a multi-vendor
+digital product marketplace where independent creators publish and sell
+digital assets (website templates, UI kits, source code, graphics, e-books,
+presentation templates) and buyers discover, purchase and securely download
+them. Programming Hero Assignment 10 (web-14).
 
 ## Links
+
 - **Live API**: _To be added after production deployment_
 - **Client Repository**: https://github.com/mdsiam2007/PixelMart
 
 ## Key Features
-- Modular Express + TypeScript architecture with **Zod** request validation
-- **Better Auth** (MongoDB Adapter) + JWT/session verification middleware (`verifyToken`, `verifyAdmin`, `verifySeller`, `verifyBuyer`)
-- MongoDB 6-collection design with compound/text indexes and **Aggregation Pipelines**
-- Server-side search, filtering, sorting, and pagination
-- Stripe / SSLCommerz payment initiation and webhook verification (10% platform commission, 90% seller net)
-- AI-powered product recommendation endpoint
+
+- Modular Express + TypeScript (strict) architecture —
+  `src/modules/<domain>/{routes,controller,service,validation}.ts`
+- **Zod** validation on every route (`body`, `query`, `params`); unknown
+  fields are stripped, so client-supplied `role`/`userId`/prices never pass
+- **Better Auth** with MongoDB adapter: email/password + Google social login,
+  role-based access control (`buyer` / `seller` / `admin`)
+- MongoDB **6 domain collections** (`users`, `categories`, `products`,
+  `orders`, `payments`, `reviews`) with compound/text indexes created at
+  startup and **Aggregation Pipelines** for every dashboard statistic
+- Backend search, multi-filter (category, price range, rating, file type),
+  sorting and pagination that work together (Challenges 1 & 2)
+- **Two payment gateways**: Stripe (USD, primary) and SSLCommerz (BDT,
+  backup) — both initiated and verified strictly on the backend, with an
+  idempotent shared "order paid" transition (10% platform commission,
+  90% seller net)
+- AI-powered product recommendations through the backend (Gemini)
+- All 5 optional features: wishlist, product comparison (max 3), coupons,
+  seller verification badge, product update notifications
+- Security: `helmet`, strict CORS (`CLIENT_URL`, credentials), rate limiting
+  on auth/AI/payment routes, blocked-user enforcement, sole-admin
+  protection, private product files never exposed publicly
 
 ## Better Auth Verification Architecture (Challenge 4)
-_To be documented with exact implementation details once auth middleware is built._
 
-## Tech Stack & Packages
-_To be updated with exact installed npm packages._
+Authentication is handled by **Better Auth** mounted at `/api/auth/*` with
+the **MongoDB adapter**. User records live in the domain `users` collection
+(`modelName: "users"`, Better Auth's `image` field mapped to the domain
+field `profileImage`), so accounts have a single source of truth. Better
+Auth additionally manages its own `session`, `account` and `verification`
+collections. `role` and `status` are Better Auth additional fields with
+`input: false` and defaults `buyer` / `active`, so registration (email or
+Google) can never grant Seller/Admin permissions. Passwords must be at
+least 6 characters with at least one uppercase and one lowercase letter
+(enforced in a Better Auth `before` hook). Email verification and
+forgot-password are intentionally not implemented, per assignment rules.
+
+Protected Express routes use reusable middleware
+(`src/middleware/auth.ts`):
+
+1. **`verifyToken`** — reads the Better Auth session from the cookie or an
+   `Authorization: Bearer <session-token>` header (Better Auth `bearer`
+   plugin; the `jwt` plugin also exposes `/api/auth/token` + JWKS for
+   JWT-based verification) and verifies it with
+   `auth.api.getSession({ headers })`. Missing/invalid/expired sessions get
+   `401`. The **fresh user record is then loaded from MongoDB**, so role
+   changes and blocking take effect immediately; blocked users get `403`
+   on every protected request. Identity and role come only from the
+   verified session + database — never from `req.body`.
+2. **`verifyAdmin` / `verifySeller` / `verifyBuyer`** — check the verified
+   user's role and return `403` when it does not match.
+3. **Ownership checks** in services ensure sellers only manage their own
+   products, buyers only see their own orders/reviews, and downloads
+   require a verified `paid` order.
+
+## API Overview
+
+All responses use `{ success, data, meta? }`; errors use
+`{ success: false, message }` (validation errors add an `errors` array).
+
+| Area | Endpoints |
+| --- | --- |
+| Health | `GET /`, `GET /api/health` |
+| Auth (Better Auth) | `ALL /api/auth/*` (sign-up, sign-in, Google, session, token) |
+| Public catalog | `GET /api/products` (search/filter/sort/paginate), `/featured`, `/trending`, `/recent`, `/compare?ids=a,b,c`, `GET /api/products/:id`, `GET /api/categories`, `GET /api/creators/featured`, `GET /api/sellers/:id`, `GET /api/reviews/featured` |
+| Buyer | `POST /api/orders/checkout`, `GET /api/orders/:id`, `GET /api/products/:id/download`, `POST/PATCH/DELETE /api/reviews`, `GET /api/reviews/mine`, `GET/POST/DELETE /api/wishlist`, `GET /api/buyer/dashboard`, `GET /api/buyer/purchases`, `GET/PATCH /api/buyer/profile` |
+| Seller | `POST /api/seller/apply`, `GET /api/seller/application`, `GET /api/seller/dashboard`, `POST/GET/PATCH/DELETE /api/seller/products`, `POST /api/seller/products/:id/update-notice`, `GET /api/seller/sales`, `GET /api/seller/earnings`, `GET /api/seller/reviews`, `PATCH /api/seller/profile`, `POST /api/seller/verification` |
+| Admin | `GET /api/admin/dashboard`, `GET/PATCH /api/admin/users`, `GET /api/admin/sellers`, `PATCH /api/admin/sellers/:id/application`, `GET /api/admin/sellers/verifications`, `PATCH /api/admin/sellers/:id/verification`, `GET/PATCH/DELETE /api/admin/products`, `GET /api/admin/orders`, `GET /api/admin/payments`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id/remove`, `GET/POST/PATCH/DELETE /api/admin/coupons`, `GET/POST/PATCH/DELETE /api/admin/categories` |
+| Payments | `POST /api/payments/webhook` (Stripe, raw body), `GET /api/payments/stripe/verify?session_id=…`, `POST /api/payments/sslcommerz/success\|fail\|cancel\|ipn` |
+| AI | `POST /api/ai/recommend` `{ query, limit? }` |
+
+Checkout accepts `{ items: [{ productId, quantity }], couponCode?, gateway }`
+where `gateway` is `"stripe"` (default) or `"sslcommerz"`. Prices are always
+computed from the database; coupons are validated on the backend (expiry,
+usage limit, one use per buyer). Coupons are embedded in a platform
+document inside the `categories` collection so the 6-collection design
+stays unchanged.
+
+## Payment Gateways
+
+### Stripe (primary, USD)
+
+1. Create a Stripe account and copy the **test** secret key
+   (`sk_test_…`) into `STRIPE_SECRET_KEY`.
+2. Register a webhook endpoint pointing to
+   `<BETTER_AUTH_URL>/api/payments/webhook` listening to
+   `checkout.session.completed`, and put its signing secret in
+   `STRIPE_WEBHOOK_SECRET`. For local testing use the Stripe CLI:
+   `stripe listen --forward-to localhost:5000/api/payments/webhook`.
+3. Checkout creates a Stripe Checkout Session; the webhook signature is
+   verified before the order is marked paid. The success page can also call
+   `GET /api/payments/stripe/verify?session_id=…` to confirm payment
+   before the webhook lands. Test card: `4242 4242 4242 4242`.
+
+### SSLCommerz (backup, BDT) — credential-ready
+
+The integration is complete; only credentials are needed:
+
+1. Open a store at [sslcommerz.com](https://sslcommerz.com) (sandbox first).
+2. Set `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWD` in the server
+   environment. Keep `SSLCOMMERZ_IS_LIVE=false` for sandbox
+   (`sandbox.sslcommerz.com`); set it to `true` for live
+   (`securepay.sslcommerz.com`).
+3. Success/fail/cancel/IPN URLs are sent automatically during session
+   creation (`<BETTER_AUTH_URL>/api/payments/sslcommerz/…`), so the server
+   must be publicly reachable for callbacks/IPN.
+4. Product prices are USD; the BDT amount is converted with
+   `USD_TO_BDT_RATE` (default `120`) and stored on the order
+   (`gatewayAmount`/`gatewayCurrency`).
+5. A callback/IPN alone is never trusted: the server validates
+   `val_id` through SSLCommerz's validation API and only marks the order
+   paid when status is `VALID`/`VALIDATED` and `tran_id` + amount match.
+
+If a gateway's credentials are missing, choosing it at checkout returns a
+clean `503` ("Stripe is not configured yet" / "SSLCommerz is not
+configured yet") and the other gateway keeps working.
+
+### Google Social Login — credential-ready
+
+1. In Google Cloud Console create an OAuth 2.0 Client ID (Web application).
+2. Add the authorized redirect URI
+   `<BETTER_AUTH_URL>/api/auth/callback/google`
+   (e.g. `http://localhost:5000/api/auth/callback/google` locally and the
+   production server URL when deployed).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Google login then
+   enables automatically; new Google users receive the Buyer role. Without
+   these values, email/password login works normally.
+
+## AI Recommendations
+
+`POST /api/ai/recommend` sends the approved product catalog as context to
+Gemini (`AI_API_KEY`, optional `AI_MODEL`, default `gemini-2.5-flash`)
+through the backend and returns matched products with reasons. Only
+product ids that exist in the catalog are returned. Without a key the
+endpoint returns `503`; upstream failures return a friendly `502` — never
+a fabricated result.
 
 ## Setup
-1. Copy `.env.example` to `.env` and fill in your credentials.
-2. Run `npm install` and `npm run dev`.
+
+1. Copy `.env.example` to `.env` and fill in your values
+   (MongoDB URI, Better Auth secret/URL, client URL, gateway/AI keys).
+2. Install and run:
+
+   ```bash
+   npm install
+   npm run dev        # development (tsx watch)
+   npm run build      # TypeScript build to dist/
+   npm start          # production (node dist/server.js)
+   npm run typecheck  # strict type checking
+   npm test           # build + unit/smoke tests
+   ```
+
+3. Seed demo data (idempotent — safe to run repeatedly):
+
+   ```bash
+   npm run seed
+   ```
+
+   Seeds 6 categories, coupon `WELCOME10` (10% off), 14 approved products,
+   paid orders/payments and 8 reviews so dashboards, trending and featured
+   reviews are alive. Demo accounts are created **through Better Auth**, so
+   they can really log in:
+
+   | Role | Email | Password |
+   | --- | --- | --- |
+   | Admin | `ADMIN_EMAIL` (default `admin@pixelmart.com`) | `ADMIN_PASSWORD` (default `Admin123`) |
+   | Seller | `seller1@pixelmart.com` … `seller3@pixelmart.com` | `Seller123` |
+   | Buyer | `buyer1@pixelmart.com` … `buyer3@pixelmart.com` | `Buyer123` |
+
+   Set your own `ADMIN_EMAIL` / `ADMIN_PASSWORD` before seeding production
+   and use those credentials for the assignment submission.
+
+The server starts and answers `GET /api/health` even if MongoDB is
+temporarily unreachable (health reports `database: "disconnected"`); API
+routes then return a clean `503` instead of hanging or crashing.
+
+## Environment Variables
+
+See `.env.example` for the full documented list: `PORT`, `NODE_ENV`,
+`CLIENT_URL`, `MONGODB_URI`, `DB_NAME`, `BETTER_AUTH_SECRET`,
+`BETTER_AUTH_URL`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+`SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, `SSLCOMMERZ_IS_LIVE`,
+`USD_TO_BDT_RATE`, `AI_API_KEY`, `AI_MODEL`, `IMGBB_API_KEY`,
+`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+
+## Tech Stack & Packages
+
+- **Runtime**: Node.js ≥ 20, Express 4, TypeScript 5 (strict)
+- **Database**: MongoDB official driver (`mongodb`)
+- **Auth**: `better-auth` (MongoDB adapter, bearer + JWT plugins)
+- **Validation**: `zod`
+- **Payments**: `stripe`; SSLCommerz via its REST API (no SDK)
+- **Security/HTTP**: `helmet`, `cors`, `express-rate-limit`, `dotenv`
+- **Dev**: `tsx`, `@types/node`, `@types/express`, `@types/cors`
