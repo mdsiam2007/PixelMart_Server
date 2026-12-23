@@ -4,6 +4,7 @@ import { ApiError } from "../../utils/ApiError.js";
 import { publicProduct } from "../../utils/serialize.js";
 import type { ProductDoc } from "../../types/index.js";
 import { publicProductPipeline } from "../products/products.service.js";
+import { generateAiJson } from "./ai.provider.js";
 
 interface AiPick {
   productId: string;
@@ -12,13 +13,15 @@ interface AiPick {
 
 /**
  * Mandatory AI product recommendations.
- * The approved catalog is sent as context to Gemini (backend env key only);
- * the model must answer with product ids from that catalog, and only ids
- * that really exist are returned. No key / upstream failure => clean
- * 503/502, never a fabricated recommendation.
+ * The approved catalog is sent as context to the AI provider through the
+ * backend only: Groq first (round-robin key rotation + fallback model),
+ * Gemini as the last resort. The model must answer with product ids from
+ * that catalog, and only ids that really exist are returned. No provider
+ * configured / every attempt failed => clean 503/502, never a fabricated
+ * recommendation.
  */
 export async function recommendProducts(query: string, limit: number) {
-  if (!env.aiApiKey) {
+  if (env.groqApiKeys.length === 0 && !env.aiApiKey) {
     throw new ApiError(503, "AI recommendations are not configured yet");
   }
 
@@ -57,34 +60,13 @@ export async function recommendProducts(query: string, limit: number) {
     `Catalog: ${JSON.stringify(catalog)}`,
   ].join("\n");
 
-  let response: Response;
-  try {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${env.aiModel}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": env.aiApiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
-        }),
-      },
-    );
-  } catch {
-    throw new ApiError(502, "AI service is unreachable right now, please try again later");
-  }
-  if (!response.ok) {
-    throw new ApiError(502, "AI service could not generate recommendations right now");
-  }
-
-  const data = (await response.json().catch(() => null)) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  } | null;
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("");
-  if (!text) throw new ApiError(502, "AI service returned an empty response");
+  const { text } = await generateAiJson(prompt, {
+    groqApiKeys: env.groqApiKeys,
+    groqModel: env.groqModel,
+    groqFallbackModel: env.groqFallbackModel,
+    geminiApiKey: env.aiApiKey,
+    geminiModel: env.aiModel,
+  });
 
   let parsed: { summary?: string; recommendations?: AiPick[] };
   try {
