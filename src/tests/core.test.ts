@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkoutBody } from "../modules/orders/orders.validation.js";
+import { validateCouponBody } from "../modules/coupons/coupons.validation.js";
 import { productListQuery } from "../modules/products/products.validation.js";
 import { isValidSslcommerzPayment, usdToBdt } from "../modules/payments/sslcommerz.service.js";
 import { checkCoupon, effectivePrice, splitCommission } from "../utils/pricing.js";
@@ -42,6 +43,29 @@ test("coupon validation: percent discount, reuse and expiry", () => {
   );
   assert.equal(checkCoupon(undefined, 200, "buyer-b").valid, false);
   assert.equal(checkCoupon({ ...coupon, usedCount: 5 }, 200, "buyer-b").valid, false);
+});
+
+test("coupon preview: WELCOME10 math, min-spend, fixed cap, schema strips amounts", () => {
+  // 10% of a $59 subtotal, same rounding as order checkout.
+  assert.deepEqual(checkCoupon(coupon, 59, "buyer-b"), { valid: true, discountAmount: 5.9 });
+  const minSpend = checkCoupon({ ...coupon, minSubtotal: 100 }, 59, "buyer-b");
+  assert.equal(minSpend.valid, false);
+  assert.match(minSpend.valid ? "" : minSpend.reason, /minimum subtotal of 100/);
+  assert.deepEqual(
+    checkCoupon({ ...coupon, discountType: "fixed", discountValue: 500 }, 59, "buyer-b"),
+    { valid: true, discountAmount: 59 },
+  );
+  const parsed = validateCouponBody.parse({
+    code: " WELCOME10 ",
+    items: [{ productId: "a".repeat(24), price: 0.01 }],
+    subtotal: 0.01,
+    total: 0,
+  }) as Record<string, unknown>;
+  assert.equal(parsed.code, "WELCOME10");
+  assert.equal("subtotal" in parsed, false);
+  assert.equal("total" in parsed, false);
+  assert.equal("price" in (parsed.items as Record<string, unknown>[])[0], false);
+  assert.throws(() => validateCouponBody.parse({ code: "", items: [] }));
 });
 
 test("checkout schema defaults gateway to stripe and strips client prices/roles", () => {
