@@ -200,8 +200,9 @@ See `.env.example` for the full documented list: `PORT`, `NODE_ENV`,
 
 ## Deployment (Vercel)
 
-The API deploys to Vercel as a serverless function: `api/index.ts`
-exports the Express app from `createApp()` and `vercel.json` rewrites
+The API deploys to Vercel as a serverless function: the build command
+compiles `src/` to `dist/` and plain-ESM `api/index.mjs` exports the
+Express app from `createApp()`; `vercel.json` rewrites
 every path to it, so all routes (`/`, `/api/health`, `/api/auth/*`, …)
 behave exactly as they do under `npm start`. MongoDB connects lazily
 on the first API request and the client is cached at module scope for
