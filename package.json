@@ -30,7 +30,7 @@
     "seed": "tsx src/seed.ts",
     "start": "node dist/server.js",
     "test": "npm run build && node --test \"dist/tests/*.test.js\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.vercel.json"
   },
   "version": "1.0.0"
 }

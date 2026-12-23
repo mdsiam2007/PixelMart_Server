@@ -198,6 +198,19 @@ See `.env.example` for the full documented list: `PORT`, `NODE_ENV`,
 `USD_TO_BDT_RATE`, `AI_API_KEY`, `AI_MODEL`, `IMGBB_API_KEY`,
 `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 
+## Deployment (Vercel)
+
+The API deploys to Vercel as a serverless function: `api/index.ts`
+exports the Express app from `createApp()` and `vercel.json` rewrites
+every path to it, so all routes (`/`, `/api/health`, `/api/auth/*`, …)
+behave exactly as they do under `npm start`. MongoDB connects lazily
+on the first API request and the client is cached at module scope for
+warm invocations. Set the environment variables below in the Vercel
+project (never commit a real `.env`), with `BETTER_AUTH_URL` set to
+this deployment's public URL and `CLIENT_URL` to the deployed client
+origin. On a long-running host, `npm run build && npm start` still
+works unchanged.
+
 ## Tech Stack & Packages
 
 - **Runtime**: Node.js ≥ 20, Express 4, TypeScript 5 (strict)
