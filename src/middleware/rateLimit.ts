@@ -42,3 +42,12 @@ export const paymentRateLimit = rateLimit({
   legacyHeaders: false,
   message: json,
 });
+
+/** Coupon preview is buyer-only; limit code guessing. */
+export const couponRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: json,
+});

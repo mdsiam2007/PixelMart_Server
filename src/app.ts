@@ -12,6 +12,7 @@ import { adminRouter } from "./modules/admin/admin.routes.js";
 import { aiRouter } from "./modules/ai/ai.routes.js";
 import { buyerRouter } from "./modules/buyer/buyer.routes.js";
 import { categoriesRouter } from "./modules/categories/categories.routes.js";
+import { couponsRouter } from "./modules/coupons/coupons.routes.js";
 import {
   creatorsRouter,
   featuredReviewsRouter,
@@ -76,6 +77,7 @@ export function createApp(): Express {
   app.use("/api/reviews", requireDb, reviewsRouter);
   app.use("/api/wishlist", requireDb, wishlistRouter);
   app.use("/api/orders", requireDb, ordersRouter);
+  app.use("/api/coupons", requireDb, couponsRouter);
   app.use("/api/payments", requireDb, paymentsRouter);
   app.use("/api/buyer", requireDb, buyerRouter);
   app.use("/api/seller", requireDb, sellerRouter);
