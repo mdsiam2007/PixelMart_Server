@@ -59,6 +59,38 @@ export async function verifyToken(req: Request, _res: Response, next: NextFuncti
   }
 }
 
+/**
+ * For guest-accessible endpoints (e.g. the AI chatbot): guests pass through,
+ * but a positively identified blocked account is still refused. Session or
+ * lookup failures fail open as guest — identity is never trusted from the
+ * client, only from the verified Better Auth session.
+ */
+export async function optionalBlockedGuard(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const hasCredential =
+      Boolean(req.headers.authorization) || Boolean(req.headers.cookie);
+    if (!hasCredential) {
+      next();
+      return;
+    }
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    if (session?.user) {
+      const fresh = await findFreshUser({ id: session.user.id, email: session.user.email });
+      if (fresh && (fresh.status ?? "active") === "blocked") {
+        next(new ApiError(403, "Your account has been blocked by the admin"));
+        return;
+      }
+    }
+    next();
+  } catch {
+    next();
+  }
+}
+
 function requireRole(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {

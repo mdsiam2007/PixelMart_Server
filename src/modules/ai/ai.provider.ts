@@ -12,10 +12,15 @@ export interface AiProviderConfig {
 }
 
 export interface AiGeneration {
-  /** Raw model output; guaranteed JSON-parseable. */
+  /** Raw model output. */
   text: string;
   provider: "groq" | "gemini";
   model: string;
+}
+
+export interface AiChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
 }
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -45,6 +50,17 @@ function isJsonText(text: string | undefined): text is string {
   }
 }
 
+interface ProviderCall {
+  /** Groq chat-completions body without the model (added per attempt). */
+  groqBody: Record<string, unknown>;
+  /** Gemini generateContent body. */
+  geminiBody: Record<string, unknown>;
+  /** When true, non-JSON output counts as a failed attempt (recommendations). */
+  requireJson: boolean;
+  notConfiguredMessage: string;
+  failureMessage: string;
+}
+
 type GroqAttempt =
   | { ok: true; text: string }
   /** This key failed (rate limit, bad key, upstream 5xx, timeout) — try the next key. */
@@ -53,7 +69,7 @@ type GroqAttempt =
   | { ok: false; retryNextKey: false };
 
 async function tryGroqKey(
-  prompt: string,
+  call: ProviderCall,
   model: string,
   apiKey: string,
   fetchFn: typeof fetch,
@@ -66,12 +82,7 @@ async function tryGroqKey(
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.4,
-        response_format: { type: "json_object" },
-      }),
+      body: JSON.stringify({ model, ...call.groqBody }),
       signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
     });
   } catch {
@@ -92,12 +103,13 @@ async function tryGroqKey(
     choices?: Array<{ message?: { content?: string } }>;
   } | null;
   const text = data?.choices?.[0]?.message?.content;
-  // Empty/unreadable output counts as a failed attempt, not a result.
-  return isJsonText(text) ? { ok: true, text } : { ok: false, retryNextKey: true };
+  // Empty (or, when required, non-JSON) output is a failed attempt, not a result.
+  const usable = call.requireJson ? isJsonText(text) : Boolean(text?.trim());
+  return usable && text ? { ok: true, text } : { ok: false, retryNextKey: true };
 }
 
 async function tryGemini(
-  prompt: string,
+  call: ProviderCall,
   config: AiProviderConfig,
   fetchFn: typeof fetch,
 ): Promise<string | null> {
@@ -111,10 +123,7 @@ async function tryGemini(
           "Content-Type": "application/json",
           "x-goog-api-key": config.geminiApiKey as string,
         },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
-        }),
+        body: JSON.stringify(call.geminiBody),
         signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
       },
     );
@@ -127,13 +136,12 @@ async function tryGemini(
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   } | null;
   const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("");
-  return isJsonText(text) ? text : null;
+  const usable = call.requireJson ? isJsonText(text) : Boolean(text?.trim());
+  return usable && text ? text : null;
 }
 
 /**
- * Generate a JSON recommendation response.
- *
- * Order of attempts:
+ * Shared attempt order for every AI feature:
  * 1. Groq primary model, keys in round-robin order starting from this
  *    request's rotation slot; a key that hits 429/401/403/5xx/timeout
  *    fails over to the next key.
@@ -144,14 +152,14 @@ async function tryGemini(
  * Keys and Authorization headers never appear in errors or logs, and a
  * fabricated result is never returned.
  */
-export async function generateAiJson(
-  prompt: string,
+async function runProviders(
+  call: ProviderCall,
   config: AiProviderConfig,
-  fetchFn: typeof fetch = fetch,
+  fetchFn: typeof fetch,
 ): Promise<AiGeneration> {
   const keys = config.groqApiKeys;
   if (keys.length === 0 && !config.geminiApiKey) {
-    throw new ApiError(503, "AI recommendations are not configured yet");
+    throw new ApiError(503, call.notConfiguredMessage);
   }
 
   if (keys.length > 0) {
@@ -166,7 +174,7 @@ export async function generateAiJson(
 
     for (const model of models) {
       for (const apiKey of orderedKeys) {
-        const attempt = await tryGroqKey(prompt, model, apiKey, fetchFn);
+        const attempt = await tryGroqKey(call, model, apiKey, fetchFn);
         if (attempt.ok) return { text: attempt.text, provider: "groq", model };
         if (!attempt.retryNextKey) break; // same failure on every key — next model
       }
@@ -174,9 +182,77 @@ export async function generateAiJson(
   }
 
   if (config.geminiApiKey) {
-    const text = await tryGemini(prompt, config, fetchFn);
+    const text = await tryGemini(call, config, fetchFn);
     if (text) return { text, provider: "gemini", model: config.geminiModel };
   }
 
-  throw new ApiError(502, "AI service could not generate recommendations right now");
+  throw new ApiError(502, call.failureMessage);
+}
+
+/** Single-prompt JSON generation (product recommendations). */
+export async function generateAiJson(
+  prompt: string,
+  config: AiProviderConfig,
+  fetchFn: typeof fetch = fetch,
+): Promise<AiGeneration> {
+  return runProviders(
+    {
+      groqBody: {
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.4,
+        response_format: { type: "json_object" },
+      },
+      geminiBody: {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+      },
+      requireJson: true,
+      notConfiguredMessage: "AI recommendations are not configured yet",
+      failureMessage: "AI service could not generate recommendations right now",
+    },
+    config,
+    fetchFn,
+  );
+}
+
+/**
+ * Multi-turn chat generation (PixelMart assistant). The model is asked for
+ * JSON via the system prompt, but plain-text output is accepted too — the
+ * caller parses JSON when present and otherwise treats it as the reply.
+ */
+export async function generateAiChat(
+  messages: AiChatMessage[],
+  config: AiProviderConfig,
+  fetchFn: typeof fetch = fetch,
+): Promise<AiGeneration> {
+  const system = messages
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n\n");
+  const turns = messages.filter((m) => m.role !== "system");
+
+  return runProviders(
+    {
+      groqBody: {
+        messages,
+        temperature: 0.6,
+        response_format: { type: "json_object" },
+      },
+      geminiBody: {
+        ...(system
+          ? { systemInstruction: { parts: [{ text: system }] } }
+          : {}),
+        contents: turns.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        })),
+        generationConfig: { responseMimeType: "application/json", temperature: 0.6 },
+      },
+      requireJson: false,
+      notConfiguredMessage: "AI assistant is not configured yet",
+      failureMessage: "AI assistant could not reply right now, please try again later",
+    },
+    config,
+    fetchFn,
+  );
 }
