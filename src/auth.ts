@@ -87,6 +87,21 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
+    // Access/refresh split, Better Auth style: the long-lived session
+    // cookie (7 days, refreshed daily via updateAge) is the refresh
+    // credential, while the signed cookie cache is the short-lived access
+    // credential. With cookieCache enabled, get-session answers from the
+    // signed `session_data` cookie for up to maxAge without a MongoDB
+    // session lookup — on serverless that lookup dominated session-check
+    // latency. 5 minutes keeps the staleness window small: role/block
+    // changes may take up to maxAge to show in get-session, but verifyToken
+    // always loads the fresh user record, so protected APIs enforce them
+    // immediately. After maxAge the next get-session re-reads the database
+    // session and re-issues the cache (the refresh step).
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60,
+    },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
