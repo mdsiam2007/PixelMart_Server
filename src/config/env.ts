@@ -29,6 +29,8 @@ export const env = {
   betterAuthUrl: optional("BETTER_AUTH_URL") ?? "http://localhost:5000",
   googleClientId: optional("GOOGLE_CLIENT_ID"),
   googleClientSecret: optional("GOOGLE_CLIENT_SECRET"),
+  githubClientId: optional("GITHUB_CLIENT_ID"),
+  githubClientSecret: optional("GITHUB_CLIENT_SECRET"),
   stripeSecretKey: optional("STRIPE_SECRET_KEY"),
   stripeWebhookSecret: optional("STRIPE_WEBHOOK_SECRET"),
   sslcommerzStoreId: optional("SSLCOMMERZ_STORE_ID"),

@@ -20,7 +20,7 @@ them. Programming Hero Assignment 10 (web-14).
   `src/modules/<domain>/{routes,controller,service,validation}.ts`
 - **Zod** validation on every route (`body`, `query`, `params`); unknown
   fields are stripped, so client-supplied `role`/`userId`/prices never pass
-- **Better Auth** with MongoDB adapter: email/password + Google social login,
+- **Better Auth** with MongoDB adapter: email/password + Google/GitHub social login,
   role-based access control (`buyer` / `seller` / `admin`)
 - MongoDB **6 domain collections** (`users`, `categories`, `products`,
   `orders`, `payments`, `reviews`) with compound/text indexes created at
@@ -156,16 +156,27 @@ If a gateway's credentials are missing, choosing it at checkout returns a
 clean `503` ("Stripe is not configured yet" / "SSLCommerz is not
 configured yet") and the other gateway keeps working.
 
-### Google Social Login — credential-ready
+### Google & GitHub Social Login — credential-ready
+
+Each provider activates only when both of its env vars are set; without
+them, email/password login works normally. New social users always
+receive the Buyer role.
+
+**Google**
 
 1. In Google Cloud Console create an OAuth 2.0 Client ID (Web application).
 2. Add the authorized redirect URI
    `<BETTER_AUTH_URL>/api/auth/callback/google`
-   (e.g. `http://localhost:5000/api/auth/callback/google` locally and the
-   production server URL when deployed).
-3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Google login then
-   enables automatically; new Google users receive the Buyer role. Without
-   these values, email/password login works normally.
+   (production: `https://pixelmart-server-six.vercel.app/api/auth/callback/google`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**GitHub**
+
+1. In GitHub Settings → Developer settings → OAuth Apps, create an app.
+2. Set the authorization callback URL to
+   `<BETTER_AUTH_URL>/api/auth/callback/github`
+   (production: `https://pixelmart-server-six.vercel.app/api/auth/callback/github`).
+3. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 
 ## AI Recommendations
 
@@ -303,7 +314,8 @@ routes then return a clean `503` instead of hanging or crashing.
 See `.env.example` for the full documented list: `PORT`, `NODE_ENV`,
 `CLIENT_URL`, `MONGODB_URI`, `DB_NAME`, `BETTER_AUTH_SECRET`,
 `BETTER_AUTH_URL`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+`GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`,
+`GITHUB_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, `SSLCOMMERZ_IS_LIVE`,
 `USD_TO_BDT_RATE`, `GROQ_API_KEYS`, `GROQ_API_KEY`, `GROQ_MODEL`,
 `GROQ_FALLBACK_MODEL`, `AI_API_KEY`, `AI_MODEL`, `IMGBB_API_KEY`,

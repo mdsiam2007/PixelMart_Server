@@ -58,7 +58,7 @@ export function createApp(): Express {
     asyncHandler(stripeWebhook),
   );
 
-  // Better Auth handler (email/password + Google, sessions, JWT plugin).
+  // Better Auth handler (email/password + Google/GitHub, sessions, JWT plugin).
   app.all("/api/auth/*", authRateLimit, requireDb, toNodeHandler(auth));
 
   // Image uploads carry base64 in JSON, so they mount before the global
